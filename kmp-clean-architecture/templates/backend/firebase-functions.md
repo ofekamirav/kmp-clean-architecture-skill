@@ -149,7 +149,7 @@ export const approveBooking = withCallable(
 | Reads, list screens, live subscriptions | Direct Firestore snapshot listeners from the KMP client (gitlive). Cheap, realtime, offline-cached. |
 | Writes owned by a single user with simple rules | Direct Firestore write + security rules. |
 | Writes enforcing cross-user invariants (approve someone else's booking, state machines) | **Callable.** Rules can't express multi-doc invariants safely. |
-| Anything touching money, quotas, or secrets | **Callable** (or webhook — see `payments-integration.md`). Client never computes prices or mutates payment state. |
+| Anything touching money, quotas, or secrets | **Callable** (or provider webhook handled in Functions). Client never computes prices or mutates privileged state. |
 
 ## Testing
 

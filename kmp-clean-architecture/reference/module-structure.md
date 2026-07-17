@@ -8,7 +8,7 @@ Three modules + an optional backend at repo root. Package placeholder: `org.exam
 ├── composeApp/      # Android app (Jetpack Compose)
 ├── iosApp/          # iOS app (SwiftUI, Xcode project)
 └── functions/       # Firebase Functions backend (TypeScript) — server-side logic,
-                     # payment webhooks, privileged Firestore writes
+                     # provider webhooks, privileged Firestore writes
 ```
 
 ## shared/src/commonMain/kotlin/org/example/app/
@@ -28,7 +28,7 @@ data/                            # implements domain; owns all IO
 ├── remote/
 │   ├── dto/                     # wire models (kotlinx.serialization) + mappers to domain
 │   ├── datasource/              # per-entity remote data sources (Firestore/Ktor calls)
-│   ├── api/                     # external third-party API clients (weather, AI, payments)
+│   ├── api/                     # external third-party API clients (weather, AI, CDN)
 │   └── error/                   # ErrorParser, ParsedError (see templates/error-handling.kt.md)
 ├── repository/                  # <Entity>RepositoryImpl — offline-first/online-first/hybrid
 ├── session/                     # SessionManager interface (templates/session-manager.kt.md)

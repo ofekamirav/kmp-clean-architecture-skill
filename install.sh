@@ -34,19 +34,29 @@ mkdir -p "$HOME/.cursor/rules"
 cp cursor/kmp-clean-architecture.mdc "$HOME/.cursor/rules/"
 echo "✓ Cursor (global)"
 
-# 5. Cursor (Project)
-mkdir -p .cursor/rules
-cp cursor/kmp-clean-architecture.mdc .cursor/rules/
-echo "✓ Cursor (project)"
+# 5-7. Project-level copies — skip when running inside the skill repo itself,
+# otherwise stale build snapshots get committed into this repo.
+if [ -f "$SRC_DIR/SKILL.md" ] && [ -f "scripts/build-generic.sh" ]; then
+  echo "↷ Skipping project-level copies (running inside the skill repo)."
+  echo "  To add project-level rules in your app repo, copy manually:"
+  echo "    cursor/kmp-clean-architecture.mdc  -> <project>/.cursor/rules/"
+  echo "    copilot/copilot-instructions.md    -> <project>/.github/"
+  echo "    generic/kmp-guide.md               -> <project>/kmp-guide.md"
+else
+  # 5. Cursor (Project)
+  mkdir -p .cursor/rules
+  cp cursor/kmp-clean-architecture.mdc .cursor/rules/
+  echo "✓ Cursor (project)"
 
-# 6. GitHub Copilot (Project)
-mkdir -p .github
-cp copilot/copilot-instructions.md .github/
-echo "✓ GitHub Copilot"
+  # 6. GitHub Copilot (Project)
+  mkdir -p .github
+  cp copilot/copilot-instructions.md .github/
+  echo "✓ GitHub Copilot"
 
-# 7. Generic (Local guide)
-cp generic/kmp-guide.md ./kmp-guide.md
-echo "✓ Generic (local guide)"
+  # 7. Generic (Local guide)
+  cp generic/kmp-guide.md ./kmp-guide.md
+  echo "✓ Generic (local guide)"
+fi
 
 echo
 echo "Installation complete."

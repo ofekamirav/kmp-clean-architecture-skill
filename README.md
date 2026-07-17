@@ -2,7 +2,7 @@
 
 A reusable repository-level skill and set of instructions for AI assistants to help you scaffold, implement, and develop Kotlin Multiplatform (KMP/KMM) applications adhering to Clean Architecture principles.
 
-It provides structured guidelines, architectural templates, and rules for managing dependencies, navigation, database persistence (SqlDelight/Room), remote networking (Ktor/Firebase), DI (Koin), and platform integrations.
+It provides structured guidelines, architectural templates, and rules for managing dependencies, navigation, database persistence (SqlDelight/Room), remote networking (Ktor/Firebase), DI (Koin), platform integrations, and backend infrastructure via Firebase Cloud Functions (callable wrappers, external API proxies, signed image uploads, AI/LLM proxying with local caching).
 
 ---
 
@@ -48,10 +48,17 @@ chmod +x uninstall.sh
 
 ```
 ├── kmp-clean-architecture/
-│   ├── SKILL.md                 # Main skill instructions and rules
-│   ├── reference/               # Reference documents (architecture, module structure)
-│   └── templates/               # Architecture templates (UseCases, Repositories, ViewModels)
-├── scripts/                     # Helper build scripts
+│   ├── SKILL.md                 # Main skill instructions, STEP 0 questions, rules, red flags
+│   ├── reference/               # architecture, module-structure, navigation-and-shell, tech-stack
+│   ├── templates/               # UseCase, Repository (per data strategy), ViewModel,
+│   │   │                        # MainViewModel shell, SessionManager, Navigation (Android+iOS),
+│   │   │                        # SqlDelight, Firestore RemoteDataSource, SyncManager,
+│   │   │                        # Koin, error handling, external API client, Screen
+│   │   └── backend/             # Firebase Functions scaffold + withCallable wrapper,
+│   │                            # callable client (KMP), signed image upload, AI/LLM proxy + RAG
+│   ├── checklists/              # new-project / new-feature end-to-end checklists
+│   └── scripts/                 # check-versions.sh (version drift self-check)
+├── scripts/                     # Build scripts (generic / cursor / copilot variants)
 ├── install.sh                   # Compilation & Installation script
 └── uninstall.sh                 # Uninstallation script
 ```

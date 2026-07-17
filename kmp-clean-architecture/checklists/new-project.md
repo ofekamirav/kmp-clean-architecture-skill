@@ -48,7 +48,6 @@
 - [ ] Decide per operation: direct Firestore vs callable ("Callable vs direct Firestore" table in `templates/backend/firebase-functions.md`)
 - [ ] Client-side callable pattern (`httpsCallable(...).invoke(payload).data<Dto>()` → ErrorParser → Result) per `templates/backend/callable-client.kt.md`
 - [ ] External APIs: pick direct-Ktor vs Functions-proxy per `templates/api-client.kt.md` (secret keys NEVER in client)
-- [ ] If payments: three-lane setup (native SDK / callable orchestrators / webhooks) per `templates/backend/payments-integration.md`
 - [ ] If image uploads: signed CDN flow per `templates/backend/image-upload.md`
 - [ ] If AI features: LLM proxy + local SqlDelight prediction cache (+ optional RAG) per `templates/backend/ai-proxy.md`
 - [ ] All third-party secrets in Secret Manager via `defineSecret`; deploy.sh pre-flight checks them

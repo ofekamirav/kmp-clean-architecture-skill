@@ -1,6 +1,6 @@
 ---
 name: kmp-clean-architecture
-description: Use when starting a Kotlin Multiplatform (KMP/KMM) project, scaffolding a shared module with Clean Architecture, adding a feature (repository + usecase + viewmodel + screen) to KMP shared module, wiring Koin DI across commonMain/androidMain/iosMain, setting up SqlDelight or Room-KMP, integrating the Ktor client + Firebase (gitlive) + SKIE in KMP shared code, wiring Firebase Cloud Functions callables or external API proxies (payments, image upload, AI/LLM), building a shell/root ViewModel for auth + sync + navigation gating, designing cross-platform navigation between Android Compose and iOS SwiftUI, implementing SessionManager, or deciding between offline-first / online-first / hybrid data strategies in KMP.
+description: Use when starting a Kotlin Multiplatform (KMP/KMM) project, scaffolding a shared module with Clean Architecture, adding a feature (repository + usecase + viewmodel + screen) to KMP shared module, wiring Koin DI across commonMain/androidMain/iosMain, setting up SqlDelight or Room-KMP, integrating the Ktor client + Firebase (gitlive) + SKIE in KMP shared code, wiring Firebase Cloud Functions callables or external API proxies (image upload, AI/LLM), building a shell/root ViewModel for auth + sync + navigation gating, designing cross-platform navigation between Android Compose and iOS SwiftUI, implementing SessionManager, or deciding between offline-first / online-first / hybrid data strategies in KMP.
 ---
 
 # KMP Clean Architecture Skill
@@ -35,9 +35,9 @@ Before generating ANY file, ask the developer:
 **Q4b — Backend depth?** (if Q4 includes Firebase)
 1. **SDK only** — Auth/Firestore direct from client, no custom Functions.
 2. **Functions as secret proxy** — thin callables hiding third-party API keys (weather, LLM, CDN).
-3. **Full backend** — callables with validation/orchestration + webhooks (payments, multi-party writes).
+3. **Full backend** — callables with validation/orchestration + webhooks (multi-party writes, money flows — the skill scaffolds the Functions infra; domain-specific orchestration is up to you).
 
-Also ask: **any of payments / media upload / AI features?** Each gates a `templates/backend/*` file.
+Also ask: **any of media upload / AI features?** Each gates a `templates/backend/*` file.
 
 **Q5 — UI stack?**
 - **Compose Multiplatform** (Android + iOS shared UI)
@@ -49,7 +49,6 @@ Branch templates on answers:
 - Hybrid → `templates/repository/hybrid.kt.md`
 - Remote-only → `templates/repository/remote-only.kt.md` (skip DAO/DB)
 - Q4b = 2 or 3 → `templates/backend/firebase-functions.md` + `templates/backend/callable-client.kt.md`
-- Payments → `templates/backend/payments-integration.md`
 - Media upload → `templates/backend/image-upload.md`
 - AI features → `templates/backend/ai-proxy.md`
 
@@ -75,7 +74,6 @@ Branch templates on answers:
 | External API client (direct Ktor vs Functions proxy) | `templates/api-client.kt.md` |
 | Firebase Cloud Functions backend scaffold | `templates/backend/firebase-functions.md` |
 | Callable client (KMP side) | `templates/backend/callable-client.kt.md` |
-| Payments (client SDK + orchestrators + webhooks) | `templates/backend/payments-integration.md` |
 | Image upload (signed CDN) | `templates/backend/image-upload.md` |
 | AI/LLM proxy + local prediction cache + RAG | `templates/backend/ai-proxy.md` |
 | Compose Screen binding | `templates/screen.kt.md` |
@@ -136,4 +134,4 @@ Before any `build.gradle.kts` / dependency snippet:
 - Background sync/write launched in `viewModelScope` → use injected `applicationScope`
 - iOS ViewModel without `clear()` on disappear → scope leak
 - Raw DTO leaking into `features/` layer → map to domain in data layer
-- Client writing payment/booking money state to Firestore → webhook/orchestrator only
+- Client writing money/privileged state to Firestore → route via Callable/webhook on the backend

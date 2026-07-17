@@ -72,8 +72,8 @@ buildkonfig {
             localProperties.getProperty("cdn.cloudName", ""))
         buildConfigField(FieldSpec.Type.STRING, "CDN_UPLOAD_PRESET",
             localProperties.getProperty("cdn.uploadPreset", ""))
-        buildConfigField(FieldSpec.Type.STRING, "PAYMENTS_PUBLISHABLE_KEY",
-            localProperties.getProperty("payments.publishableKey", ""))
+        buildConfigField(FieldSpec.Type.STRING, "PUBLIC_API_BASE_URL",
+            localProperties.getProperty("api.baseUrl", ""))
         buildConfigField(FieldSpec.Type.STRING, "FEATURE_X_ENABLED", "false")
     }
 }
