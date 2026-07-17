@@ -24,10 +24,27 @@ Single source of truth for coordinates and where to verify versions. **Every ver
 | SKIE | plugin `co.touchlab.skie` | `<<VERIFY_LATEST>>` | https://github.com/touchlab/SKIE/releases |
 | BuildKonfig | plugin `com.codingfeline.buildkonfig` (+ `com.codingfeline.buildkonfig:buildkonfig-compiler` for `FieldSpec`) | `<<VERIFY_LATEST>>` | https://github.com/yshrsmz/BuildKonfig/releases |
 | Compose Multiplatform | plugin `org.jetbrains.compose` (+ `org.jetbrains.kotlin.plugin.compose`, same version as Kotlin) | `<<VERIFY_LATEST>>` | https://github.com/JetBrains/compose-multiplatform/releases |
+| Lifecycle ViewModel (KMP) | `org.jetbrains.androidx.lifecycle:lifecycle-viewmodel` (+ `lifecycle-viewmodel-compose` for Compose usage) | `<<VERIFY_LATEST>>` | https://central.sonatype.com/artifact/org.jetbrains.androidx.lifecycle/lifecycle-viewmodel + https://github.com/JetBrains/compose-multiplatform/releases (ships with CMP releases) |
+| DataStore Preferences (KMP) | `androidx.datastore:datastore-preferences-core` (commonMain-safe; `androidx.datastore:datastore-preferences` androidMain only) | `<<VERIFY_LATEST>>` | https://central.sonatype.com/artifact/androidx.datastore/datastore-preferences-core |
+| Navigation 3 (Compose-only; artifacts still evolving — verify names, not just versions) | `org.jetbrains.androidx.navigation3:*` (CMP) / `androidx.navigation3:navigation3-runtime`, `navigation3-ui` (Android) | `<<VERIFY_LATEST>>` | https://central.sonatype.com/search?q=navigation3 + https://github.com/JetBrains/compose-multiplatform/releases |
 | SQLiter (transitive of SqlDelight native driver; pin only on iOS linker issues) | `co.touchlab:sqliter-driver` | `<<VERIFY_LATEST>>` | https://github.com/touchlab/SQLiter/releases |
 | Android Gradle Plugin | `com.android.library` / `com.android.application` | `<<VERIFY_LATEST>>` | https://developer.android.com/build/releases/gradle-plugin |
 
 Maven Central search (any coordinate): `https://central.sonatype.com/search?q=<group>+<artifact>`
+
+## Modern vs Legacy choices
+
+Three templates offer an explicit A/B choice — modern (recommended for new projects) vs legacy (no-androidx-in-shared / match-existing-codebase). Pick per project, and pick consistently (Nav3 assumes ViewModel Option A):
+
+| Concern | Modern (A) | Legacy (B) | Template |
+| --- | --- | --- | --- |
+| ViewModel | `androidx.lifecycle.ViewModel` in commonMain (`org.jetbrains.androidx.lifecycle:lifecycle-viewmodel`) | Custom `BaseViewModel` expect/actual | `templates/viewmodel.kt.md` |
+| SessionManager storage | One common impl on multiplatform DataStore (`datastore-preferences-core`) | Per-platform impls (Android DataStore + iOS NSUserDefaults) | `templates/session-manager.kt.md` |
+| Navigation | Navigation 3 (shared Compose UI only) | Sealed `Screen` routes + SwiftUI state switch | `templates/navigation.kt.md` |
+
+## Swift Export watch
+
+JetBrains **Swift Export** is still experimental as of mid-2026: no `Flow` support, and it is mutually exclusive with the Obj-C export that SKIE plugs into — you cannot run both. **SKIE remains the production choice** for Swift interop (sealed → enums, Flow → AsyncSequence, suspend → async). Re-evaluate only when JetBrains declares Swift Export stable AND it covers Flow; until then, do not emit Swift Export config in generated projects.
 
 ## Version-check policy
 

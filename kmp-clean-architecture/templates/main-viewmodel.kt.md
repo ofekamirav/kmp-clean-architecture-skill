@@ -67,7 +67,7 @@ class MainViewModel(
     private val startSyncsUseCase: StartSyncsUseCase,
     private val stopSyncsUseCase: StopSyncsUseCase,
     private val getUserProfileUseCase: GetUserProfileUseCase,
-) : BaseViewModel() {
+) : BaseViewModel() {   // or androidx ViewModel() if using viewmodel.kt.md Option A
 
     // ---- Exposed state (both platforms gate navigation on these) ----
     private val _uidState = MutableStateFlow<String?>(null)

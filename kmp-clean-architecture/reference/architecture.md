@@ -49,7 +49,7 @@
 
 ### Features
 - One folder per feature: `features/<feat>/`.
-- ViewModel: extends `BaseViewModel` (expect/actual).
+- ViewModel: extends androidx `ViewModel` in commonMain (modern) or `BaseViewModel` expect/actual (legacy) — see `templates/viewmodel.kt.md`.
 - State: `sealed class XState { data object Loading; data class Loaded(...); data class Error(msg) }`.
 - Event: `sealed interface XEvent { ... }`.
 - UseCases bundle: `data class XUseCases(val a: AUseCase, val b: BUseCase, ...)`.

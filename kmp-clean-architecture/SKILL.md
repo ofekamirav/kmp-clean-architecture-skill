@@ -25,6 +25,13 @@ Before generating ANY file, ask the developer:
 **Q3 — iOS interop?**
 - **SKIE** — recommended. Auto-bridges Flow / sealed / suspend to Swift.
 - **Plain framework** — manual bridging.
+- (JetBrains **Swift Export** is still experimental as of mid-2026 — no Flow support, mutually exclusive with SKIE's Obj-C export. Not for production yet; see `reference/tech-stack.md`.)
+
+**Q3b — ViewModel base?**
+1. **androidx `lifecycle-viewmodel` in commonMain** — modern, Google-official. Real `viewModelScope` on all platforms, no manual scope. Recommended for new projects.
+2. **Custom `BaseViewModel` expect/actual** — legacy. Choose when avoiding androidx deps in shared code or matching an existing codebase.
+
+Both documented in `templates/viewmodel.kt.md` (Option A / Option B).
 
 **Q4 — Backend?**
 - **Firebase gitlive** (Auth/Firestore/Functions/Storage/Messaging/Config)
@@ -40,8 +47,14 @@ Before generating ANY file, ask the developer:
 Also ask: **any of media upload / AI features?** Each gates a `templates/backend/*` file.
 
 **Q5 — UI stack?**
-- **Compose Multiplatform** (Android + iOS shared UI)
-- **Compose (Android) + SwiftUI (iOS)** with shared VMs via SKIE — most mature today
+- **Compose Multiplatform** (Android + iOS shared UI) — pair with **Navigation 3** (modern; `templates/navigation.kt.md`)
+- **Compose (Android) + SwiftUI (iOS)** with shared VMs via SKIE — pair with sealed `Screen` + state-driven SwiftUI switch
+
+**Session storage?** (asked with Q2)
+1. **DataStore KMP, single common impl** — modern, one `SessionManagerImpl` in commonMain. Recommended.
+2. **Per-platform impls** (DataStore / NSUserDefaults) — legacy; choose for NSUserDefaults interop (App Groups, existing native code).
+
+Both in `templates/session-manager.kt.md` (Variant A / Variant B).
 
 Branch templates on answers:
 - Offline-first → `templates/repository/offline-first.kt.md` + `templates/sqldelight.kt.md`
@@ -85,14 +98,14 @@ Branch templates on answers:
 1. **Domain pure** — no Android/iOS/Firebase/Ktor imports in `domain/`. Only Kotlin stdlib + coroutines + own models.
 2. **Repository interface in domain, impl in data**.
 3. **UseCase is single-method** — `operator fun invoke(...)`. Thin wrapper.
-4. **ViewModel extends `BaseViewModel`** (expect/actual) — `viewModelScope` on Android, manual scope + `clear()` on iOS.
+4. **ViewModel base per Q3b**: modern = `androidx.lifecycle.ViewModel` in commonMain (`viewModelScope` everywhere); legacy = `BaseViewModel` expect/actual (`viewModelScope` on Android, manual scope + `clear()` on iOS). See `templates/viewmodel.kt.md`.
 5. **Shell VM (`MainViewModel`)** owns auth state, session validation, sync lifecycle, app-ready gating, deep-link nav events. Feature VMs never touch these directly.
 6. **State = sealed class**, **Event = sealed interface**, **UseCases = data class bundle** (feature-specific).
 7. **DI**: `single` for repos/usecases/DAOs/DB, `factory` for feature ViewModels. `single` for MainViewModel. `expect val platformModule`.
 8. **`Result<out R, out E>`** (with `E : Error` bound on `Failure`) — sealed interface + `Error` interface (`message` + optional `debugInfo`). Global `ErrorParser` (Throwable → `ParsedError`) + per-domain `<Feature>ErrorMapper` (ParsedError + Operation enum → user message).
 9. **DTO ↔ Domain via extension functions** (`.toDomain()`, `.toDto()`).
 10. **Session state via `SessionManager`** (interface + platform impls). Never bypass to raw prefs/keychain.
-11. **Navigation:** Android = NavHost + sealed `Screen`. iOS = state-driven SwiftUI switch observing shell VM StateFlows via SKIE.
+11. **Navigation:** Compose+SwiftUI split = NavHost + sealed `Screen` (Android) / state-driven SwiftUI switch via SKIE (iOS). Compose Multiplatform shared UI = Navigation 3 (backstack-as-state). Both in `templates/navigation.kt.md`.
 12. **No hardcoded secrets** — BuildKonfig from `local.properties` for non-secret config only. Third-party API keys (LLM, CDN, weather…) NEVER ship in the client — proxy via Cloud Functions (`templates/api-client.kt.md`).
 12b. **Money / cross-user invariant writes go through a Callable**, never direct Firestore from client. Reads may subscribe to Firestore directly.
 13. **No hardcoded library versions** — `<<VERIFY_LATEST>>` + verify via `reference/tech-stack.md` sources.
@@ -132,6 +145,6 @@ Before any `build.gradle.kts` / dependency snippet:
 - `DebugErrorInfo` rendered in UI → logs only
 - `upsertSyncedOnly` overwriting `PENDING_*` rows → skip pending (data-loss bug)
 - Background sync/write launched in `viewModelScope` → use injected `applicationScope`
-- iOS ViewModel without `clear()` on disappear → scope leak
+- iOS ViewModel without `clear()` on disappear (legacy BaseViewModel only) → scope leak
 - Raw DTO leaking into `features/` layer → map to domain in data layer
 - Client writing money/privileged state to Firestore → route via Callable/webhook on the backend

@@ -35,7 +35,7 @@ data/                            # implements domain; owns all IO
 └── sync/                        # sync engine helpers: SyncErrorBus, pending-op processing
 
 features/                        # presentation logic, still shared
-├── BaseViewModel.kt             # expect class (actual per platform)
+├── BaseViewModel.kt             # legacy Option B only; modern Option A uses androidx ViewModel directly
 ├── main/                        # SHELL: MainViewModel, AppDestination, AppNavigationEvent
 └── <feature>/                   # <Feature>ViewModel + State + Event + UseCases bundle
     └── <subflow>/               # nested flows (e.g. register/email_verification)

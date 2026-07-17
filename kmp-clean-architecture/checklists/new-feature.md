@@ -26,7 +26,7 @@ Feature name `<feat>`, entity `<Entity>`.
 - [ ] `features/<feat>/<Feature>State.kt` — sealed class
 - [ ] `features/<feat>/<Feature>Event.kt` — sealed interface
 - [ ] `features/<feat>/<Feature>UseCases.kt` — data class bundle
-- [ ] `features/<feat>/<Feature>ViewModel.kt` — extends BaseViewModel
+- [ ] `features/<feat>/<Feature>ViewModel.kt` — extends ViewModel base chosen in STEP 0 Q3b (androidx `ViewModel` modern / `BaseViewModel` legacy — `templates/viewmodel.kt.md`)
 
 ## Phase 4 — DI
 - [ ] Add to `commonModule`:

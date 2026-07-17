@@ -27,7 +27,7 @@
 - [ ] Create package structure under `shared/src/commonMain/kotlin/<pkg>/`
 - [ ] Create `core/Result.kt` + `core/Error.kt` + `core/DebugErrorInfo.kt`
 - [ ] Create `data/remote/error/ParsedError.kt` + `ErrorParser.kt`
-- [ ] Create `features/BaseViewModel.kt` (expect + 2 actuals)
+- [ ] ViewModel base per Q3b: androidx `lifecycle-viewmodel` in commonMain (modern, just add dependency) OR create `features/BaseViewModel.kt` (expect + 2 actuals, legacy) — `templates/viewmodel.kt.md`
 - [ ] Create `data/session/SessionManager.kt` interface
 - [ ] Create `data/session/KeyValueStorage.kt` (expect + 2 actuals)
 - [ ] Create `data/session/SessionManagerImpl.kt`
