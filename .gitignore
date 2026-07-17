@@ -5,9 +5,8 @@ node_modules/
 .vscode/
 *.zip
 _tmp_skill/
-cursor/
-copilot/
-generic/
-kmp-guide.md
+
+# project-level install artifacts (created when running install.sh inside an app repo)
+/kmp-guide.md
 .cursor/
 .github/copilot-instructions.md
