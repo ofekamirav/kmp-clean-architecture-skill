@@ -1,1 +1,68 @@
-# kmp-clean-architecture-skill
+# Kotlin Multiplatform (KMP) Clean Architecture Skill
+
+A reusable repository-level skill and set of instructions for AI assistants to help you scaffold, implement, and develop Kotlin Multiplatform (KMP/KMM) applications adhering to Clean Architecture principles.
+
+It provides structured guidelines, architectural templates, and rules for managing dependencies, navigation, database persistence (SqlDelight/Room), remote networking (Ktor/Firebase), DI (Koin), and platform integrations.
+
+---
+
+## 🚀 Supported AI Assistants
+
+This repository compiles and configures instructions for the leading AI assistants:
+
+*   **Claude Code** (`~/.claude/skills/`)
+*   **Antigravity** (`~/.gemini/config/skills/`)
+*   **Cursor** (Project-level `.cursor/rules/` and global `~/.cursor/rules/`)
+*   **GitHub Copilot & Copilot CLI** (Project-level `.github/copilot-instructions.md` and global `~/.copilot/skills/`)
+
+---
+
+## 🛠️ Setup & Usage
+
+### Installation
+
+To build all guides/rules and install them to your active AI assistants, run:
+
+```bash
+chmod +x install.sh
+./install.sh
+```
+
+This script will:
+1. Compile references and templates into a single `kmp-guide.md` file.
+2. Generate Cursor rule `.mdc` files and Copilot Markdown instructions.
+3. Symlink/copy rules to all supported assistant directories on your machine.
+
+### Uninstallation
+
+To remove all skills and rules from your machine, run:
+
+```bash
+chmod +x uninstall.sh
+./uninstall.sh
+```
+
+---
+
+## 📂 Project Structure
+
+```
+├── kmp-clean-architecture/
+│   ├── SKILL.md                 # Main skill instructions and rules
+│   ├── reference/               # Reference documents (architecture, module structure)
+│   └── templates/               # Architecture templates (UseCases, Repositories, ViewModels)
+├── scripts/                     # Helper build scripts
+├── install.sh                   # Compilation & Installation script
+└── uninstall.sh                 # Uninstallation script
+```
+
+---
+
+## 🏛️ Architectural Blueprint
+
+The skill guides assistants to generate code following this layering structure:
+
+1.  **Presentation**: Platform-specific UI (Compose Multiplatform / SwiftUI) calling shared ViewModels.
+2.  **Features**: Shared ViewModels, States, Events, and UseCase bundles.
+3.  **Domain**: Pure Kotlin. Models, Repository interfaces, and UseCases.
+4.  **Data**: Repository implementations, local DB caching (SqlDelight/Room), and remote data sources (Ktor/Firebase).

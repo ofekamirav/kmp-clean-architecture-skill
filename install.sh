@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -e
+
+SKILL_NAME="kmp-clean-architecture"
+SRC_DIR="kmp-clean-architecture"
+
+echo "Building guides and rules..."
+./scripts/build-generic.sh
+./scripts/build-cursor.sh
+./scripts/build-copilot.sh
+
+echo "Installing $SKILL_NAME to active AI assistants..."
+
+# 1. Claude Code
+mkdir -p "$HOME/.claude/skills"
+rm -rf "$HOME/.claude/skills/$SKILL_NAME"
+cp -r "$SRC_DIR" "$HOME/.claude/skills/$SKILL_NAME"
+echo "✓ Claude Code"
+
+# 2. Antigravity (formerly Gemini CLI)
+mkdir -p "$HOME/.gemini/config/skills"
+rm -rf "$HOME/.gemini/config/skills/$SKILL_NAME"
+cp -r "$SRC_DIR" "$HOME/.gemini/config/skills/$SKILL_NAME"
+echo "✓ Antigravity"
+
+# 3. Copilot CLI
+mkdir -p "$HOME/.copilot/skills"
+rm -rf "$HOME/.copilot/skills/$SKILL_NAME"
+cp -r "$SRC_DIR" "$HOME/.copilot/skills/$SKILL_NAME"
+echo "✓ Copilot CLI"
+
+# 4. Cursor (Global)
+mkdir -p "$HOME/.cursor/rules"
+cp cursor/kmp-clean-architecture.mdc "$HOME/.cursor/rules/"
+echo "✓ Cursor (global)"
+
+# 5. Cursor (Project)
+mkdir -p .cursor/rules
+cp cursor/kmp-clean-architecture.mdc .cursor/rules/
+echo "✓ Cursor (project)"
+
+# 6. GitHub Copilot (Project)
+mkdir -p .github
+cp copilot/copilot-instructions.md .github/
+echo "✓ GitHub Copilot"
+
+# 7. Generic (Local guide)
+cp generic/kmp-guide.md ./kmp-guide.md
+echo "✓ Generic (local guide)"
+
+echo
+echo "Installation complete."

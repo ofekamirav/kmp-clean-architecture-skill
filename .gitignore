@@ -1,0 +1,13 @@
+.DS_Store
+*.log
+node_modules/
+.idea/
+.vscode/
+*.zip
+_tmp_skill/
+cursor/
+copilot/
+generic/
+kmp-guide.md
+.cursor/
+.github/copilot-instructions.md

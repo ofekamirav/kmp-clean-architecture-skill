@@ -1,0 +1,139 @@
+---
+name: kmp-clean-architecture
+description: Use when starting a Kotlin Multiplatform (KMP/KMM) project, scaffolding a shared module with Clean Architecture, adding a feature (repository + usecase + viewmodel + screen) to KMP shared module, wiring Koin DI across commonMain/androidMain/iosMain, setting up SqlDelight or Room-KMP, integrating the Ktor client + Firebase (gitlive) + SKIE in KMP shared code, wiring Firebase Cloud Functions callables or external API proxies (payments, image upload, AI/LLM), building a shell/root ViewModel for auth + sync + navigation gating, designing cross-platform navigation between Android Compose and iOS SwiftUI, implementing SessionManager, or deciding between offline-first / online-first / hybrid data strategies in KMP.
+---
+
+# KMP Clean Architecture Skill
+
+Reusable scaffold for Kotlin Multiplatform apps: Clean Architecture (domain/data/features), Koin DI, Ktor, SqlDelight or Room-KMP, optional Firebase via gitlive SDK, SKIE for iOS interop. Battle-tested patterns.
+
+## STEP 0 — Ask Direction (MANDATORY)
+
+Before generating ANY file, ask the developer:
+
+**Q1 — Data strategy?**
+1. **Offline-first** — local DB is source of truth; background sync; optimistic writes with `sync_state`. Best for: apps usable without network, mobile-heavy UX.
+2. **Online-first / cloud-driven** — remote is source of truth; minimal cache. Best for: real-time collab, strong consistency.
+3. **Hybrid (cache + remote)** — local cache with TTL, remote authoritative on conflict. Best for: read-heavy with occasional writes.
+4. **Remote-only** — no persistence. Best for: ephemeral data, search, admin tooling.
+
+**Q2 — Local DB?**
+- **SqlDelight** — mature, type-safe SQL. Default.
+- **Room-KMP** — verify stable status vs current AndroidX Room release notes before choosing.
+- **None** — remote-only chose above.
+
+**Q3 — iOS interop?**
+- **SKIE** — recommended. Auto-bridges Flow / sealed / suspend to Swift.
+- **Plain framework** — manual bridging.
+
+**Q4 — Backend?**
+- **Firebase gitlive** (Auth/Firestore/Functions/Storage/Messaging/Config)
+- **REST via Ktor** (own backend)
+- **Both**
+- **None**
+
+**Q4b — Backend depth?** (if Q4 includes Firebase)
+1. **SDK only** — Auth/Firestore direct from client, no custom Functions.
+2. **Functions as secret proxy** — thin callables hiding third-party API keys (weather, LLM, CDN).
+3. **Full backend** — callables with validation/orchestration + webhooks (payments, multi-party writes).
+
+Also ask: **any of payments / media upload / AI features?** Each gates a `templates/backend/*` file.
+
+**Q5 — UI stack?**
+- **Compose Multiplatform** (Android + iOS shared UI)
+- **Compose (Android) + SwiftUI (iOS)** with shared VMs via SKIE — most mature today
+
+Branch templates on answers:
+- Offline-first → `templates/repository/offline-first.kt.md` + `templates/sqldelight.kt.md`
+- Online-first → `templates/repository/online-first.kt.md`
+- Hybrid → `templates/repository/hybrid.kt.md`
+- Remote-only → `templates/repository/remote-only.kt.md` (skip DAO/DB)
+- Q4b = 2 or 3 → `templates/backend/firebase-functions.md` + `templates/backend/callable-client.kt.md`
+- Payments → `templates/backend/payments-integration.md`
+- Media upload → `templates/backend/image-upload.md`
+- AI features → `templates/backend/ai-proxy.md`
+
+## Navigation
+
+| Need | File |
+|------|------|
+| Architecture layers & rules | `reference/architecture.md` |
+| Folder layout | `reference/module-structure.md` |
+| Tech stack + version-check policy | `reference/tech-stack.md` |
+| Navigation & shell pattern | `reference/navigation-and-shell.md` |
+| UseCase | `templates/usecase.kt.md` |
+| Repository (per strategy) | `templates/repository/<strategy>.kt.md` |
+| Feature ViewModel + State + Event | `templates/viewmodel.kt.md` |
+| Shell/root MainViewModel | `templates/main-viewmodel.kt.md` |
+| Navigation (Android + iOS bridge) | `templates/navigation.kt.md` |
+| SessionManager | `templates/session-manager.kt.md` |
+| Error handling (production-grade) | `templates/error-handling.kt.md` |
+| Koin AppModule | `templates/koin-module.kt.md` |
+| SqlDelight `.sq` + DatabaseDriverFactory | `templates/sqldelight.kt.md` |
+| Firestore RemoteDataSource (gitlive `.snapshots()`) | `templates/remote-datasource.kt.md` |
+| Standalone sync manager (offline-first) | `templates/sync-manager.kt.md` |
+| External API client (direct Ktor vs Functions proxy) | `templates/api-client.kt.md` |
+| Firebase Cloud Functions backend scaffold | `templates/backend/firebase-functions.md` |
+| Callable client (KMP side) | `templates/backend/callable-client.kt.md` |
+| Payments (client SDK + orchestrators + webhooks) | `templates/backend/payments-integration.md` |
+| Image upload (signed CDN) | `templates/backend/image-upload.md` |
+| AI/LLM proxy + local prediction cache + RAG | `templates/backend/ai-proxy.md` |
+| Compose Screen binding | `templates/screen.kt.md` |
+| New KMP project | `checklists/new-project.md` |
+| Add feature end-to-end | `checklists/new-feature.md` |
+
+## Core Rules
+
+1. **Domain pure** — no Android/iOS/Firebase/Ktor imports in `domain/`. Only Kotlin stdlib + coroutines + own models.
+2. **Repository interface in domain, impl in data**.
+3. **UseCase is single-method** — `operator fun invoke(...)`. Thin wrapper.
+4. **ViewModel extends `BaseViewModel`** (expect/actual) — `viewModelScope` on Android, manual scope + `clear()` on iOS.
+5. **Shell VM (`MainViewModel`)** owns auth state, session validation, sync lifecycle, app-ready gating, deep-link nav events. Feature VMs never touch these directly.
+6. **State = sealed class**, **Event = sealed interface**, **UseCases = data class bundle** (feature-specific).
+7. **DI**: `single` for repos/usecases/DAOs/DB, `factory` for feature ViewModels. `single` for MainViewModel. `expect val platformModule`.
+8. **`Result<out R, out E>`** (with `E : Error` bound on `Failure`) — sealed interface + `Error` interface (`message` + optional `debugInfo`). Global `ErrorParser` (Throwable → `ParsedError`) + per-domain `<Feature>ErrorMapper` (ParsedError + Operation enum → user message).
+9. **DTO ↔ Domain via extension functions** (`.toDomain()`, `.toDto()`).
+10. **Session state via `SessionManager`** (interface + platform impls). Never bypass to raw prefs/keychain.
+11. **Navigation:** Android = NavHost + sealed `Screen`. iOS = state-driven SwiftUI switch observing shell VM StateFlows via SKIE.
+12. **No hardcoded secrets** — BuildKonfig from `local.properties` for non-secret config only. Third-party API keys (LLM, CDN, weather…) NEVER ship in the client — proxy via Cloud Functions (`templates/api-client.kt.md`).
+12b. **Money / cross-user invariant writes go through a Callable**, never direct Firestore from client. Reads may subscribe to Firestore directly.
+13. **No hardcoded library versions** — `<<VERIFY_LATEST>>` + verify via `reference/tech-stack.md` sources.
+14. **Always re-throw `CancellationException`** in catch blocks. Never swallow.
+
+## Version Resilience Protocol
+
+Before any `build.gradle.kts` / dependency snippet:
+
+1. **Every version token** = `<<VERIFY_LATEST>>` until verified against source in `reference/tech-stack.md`.
+2. **Use `libs.versions.toml`** always. Never inline.
+3. **Prefer BOMs** — Firebase BOM, Compose BOM, Ktor BOM.
+4. **Confirm KMP-compat** — check Maven Central for `-iosArm64` variant OR restrict to `androidMain`.
+5. **Prefix generated snippets** with `// Verified <YYYY-MM-DD> via <source-url>`.
+6. **Quarterly self-check** — `scripts/check-versions.sh` + GitHub Action.
+
+## Self-Maintenance
+
+- `scripts/check-versions.sh` — Maven Central query, latest stable of every listed dep.
+- `.github/workflows/version-check.yml` — quarterly automated run, opens issue on drift.
+- On major-version bump (Kotlin 2→3, Ktor 3→4, Compose 1.x→2.x): update `reference/tech-stack.md` review date + regenerate affected template snippets.
+
+## Red Flags — STOP
+
+- Firebase import in `domain/` → move to `data/`
+- Business logic in `@Composable` → move to UseCase
+- DAO injected into feature ViewModel → route via Repository
+- `try/catch` in domain layer → return `Result.Failure`
+- Skipping `expect/actual` for platform code → abstract it
+- Feature VM registered as `single` → change to `factory`
+- Hardcoded non-secret config → BuildKonfig; third-party API secret anywhere in client → Functions proxy
+- Version literal in template → `<<VERIFY_LATEST>>`
+- Feature VM directly calling `SessionManager.setUid()` → route via auth use case
+- Navigation logic inside a screen → hoist to shell VM or dedicated nav controller
+- Swallowing `CancellationException` in catch → re-throw
+- Raw `Throwable.message` shown to user → ErrorParser + `<Feature>ErrorMapper`
+- `DebugErrorInfo` rendered in UI → logs only
+- `upsertSyncedOnly` overwriting `PENDING_*` rows → skip pending (data-loss bug)
+- Background sync/write launched in `viewModelScope` → use injected `applicationScope`
+- iOS ViewModel without `clear()` on disappear → scope leak
+- Raw DTO leaking into `features/` layer → map to domain in data layer
+- Client writing payment/booking money state to Firestore → webhook/orchestrator only

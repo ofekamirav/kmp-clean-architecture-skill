@@ -1,0 +1,82 @@
+# Canonical Tech Stack
+
+Single source of truth for coordinates and where to verify versions. **Every version below is `<<VERIFY_LATEST>>` by design** — resolve it against the listed source at generation time, never from memory.
+
+<!-- Review date: <<STAMP_ON_VERIFY>> — update whenever versions are re-verified -->
+
+| Library | Coordinate (group:artifact) | Version | Source of truth for latest |
+| --- | --- | --- | --- |
+| Kotlin (+ KMP plugin) | `org.jetbrains.kotlin.multiplatform` (plugin) | `<<VERIFY_LATEST>>` | https://github.com/JetBrains/kotlin/releases |
+| kotlinx-coroutines | `org.jetbrains.kotlinx:kotlinx-coroutines-core` | `<<VERIFY_LATEST>>` | https://central.sonatype.com/artifact/org.jetbrains.kotlinx/kotlinx-coroutines-core |
+| kotlinx-serialization | `org.jetbrains.kotlinx:kotlinx-serialization-json` (+ plugin `org.jetbrains.kotlin.plugin.serialization`, same version as Kotlin) | `<<VERIFY_LATEST>>` | https://github.com/Kotlin/kotlinx.serialization/releases |
+| kotlinx-datetime | `org.jetbrains.kotlinx:kotlinx-datetime` | `<<VERIFY_LATEST>>` | https://github.com/Kotlin/kotlinx-datetime/releases |
+| Ktor client | `io.ktor:ktor-client-core`, `-content-negotiation`, `-logging`, `io.ktor:ktor-serialization-kotlinx-json`; engines `io.ktor:ktor-client-okhttp` (android), `io.ktor:ktor-client-darwin` (ios) | `<<VERIFY_LATEST>>` | https://github.com/ktorio/ktor/releases |
+| Koin | `io.insert-koin:koin-core`, `koin-android`, `koin-androidx-compose`, `koin-compose`, `koin-compose-viewmodel`, `koin-test` | `<<VERIFY_LATEST>>` | https://github.com/InsertKoinIO/koin/releases |
+| SqlDelight | `app.cash.sqldelight:runtime`, `coroutines-extensions`, `android-driver`, `native-driver`; plugin `app.cash.sqldelight` | `<<VERIFY_LATEST>>` | https://github.com/sqldelight/sqldelight/releases |
+| gitlive firebase-auth | `dev.gitlive:firebase-auth` | `<<VERIFY_LATEST>>` | https://github.com/GitLiveApp/firebase-kotlin-sdk/releases |
+| gitlive firebase-firestore | `dev.gitlive:firebase-firestore` | `<<VERIFY_LATEST>>` | (same — keep ALL gitlive artifacts on ONE version) |
+| gitlive firebase-functions | `dev.gitlive:firebase-functions` | `<<VERIFY_LATEST>>` | (same) |
+| gitlive firebase-storage | `dev.gitlive:firebase-storage` | `<<VERIFY_LATEST>>` | (same) |
+| gitlive firebase-messaging | `dev.gitlive:firebase-messaging` | `<<VERIFY_LATEST>>` | (same) |
+| gitlive firebase-config | `dev.gitlive:firebase-config` | `<<VERIFY_LATEST>>` | (same) |
+| gitlive firebase-common | `dev.gitlive:firebase-common` | `<<VERIFY_LATEST>>` | (same) |
+| Firebase Android BOM | `com.google.firebase:firebase-bom` (androidMain/app module only) | `<<VERIFY_LATEST>>` | https://firebase.google.com/support/release-notes/android |
+| SKIE | plugin `co.touchlab.skie` | `<<VERIFY_LATEST>>` | https://github.com/touchlab/SKIE/releases |
+| BuildKonfig | plugin `com.codingfeline.buildkonfig` (+ `com.codingfeline.buildkonfig:buildkonfig-compiler` for `FieldSpec`) | `<<VERIFY_LATEST>>` | https://github.com/yshrsmz/BuildKonfig/releases |
+| Compose Multiplatform | plugin `org.jetbrains.compose` (+ `org.jetbrains.kotlin.plugin.compose`, same version as Kotlin) | `<<VERIFY_LATEST>>` | https://github.com/JetBrains/compose-multiplatform/releases |
+| SQLiter (transitive of SqlDelight native driver; pin only on iOS linker issues) | `co.touchlab:sqliter-driver` | `<<VERIFY_LATEST>>` | https://github.com/touchlab/SQLiter/releases |
+| Android Gradle Plugin | `com.android.library` / `com.android.application` | `<<VERIFY_LATEST>>` | https://developer.android.com/build/releases/gradle-plugin |
+
+Maven Central search (any coordinate): `https://central.sonatype.com/search?q=<group>+<artifact>`
+
+## Version-check policy
+
+Matches the SKILL.md **Version Resilience Protocol**:
+
+1. **Verify before emitting.** Every version token stays `<<VERIFY_LATEST>>` until checked against the source URL above (WebFetch/WebSearch at generation time).
+2. **`gradle/libs.versions.toml` always.** Never inline versions in `build.gradle.kts`.
+3. **Prefer BOMs** where they exist (Firebase Android BOM, Compose BOM, Ktor BOM) — one verified version pins the family.
+4. **KMP-compat check:** before adding any commonMain dependency, confirm Maven Central lists a `-iosarm64` (and `-iossimulatorarm64`) variant. No iOS variant → androidMain only.
+5. **Stamp snippets:** `// Verified <YYYY-MM-DD> via <source-url>` above every emitted dependency block; update this file's review-date comment at the same time.
+6. **Lockstep families:** all `dev.gitlive:firebase-*` artifacts share one version ref; `org.jetbrains.kotlin.plugin.serialization` and `...plugin.compose` track the Kotlin version exactly.
+
+## Gradle snippets
+
+**SKIE plugin** (`shared/build.gradle.kts` — better Swift interop: sealed classes → Swift enums, Flow → AsyncSequence, suspend → async):
+```kotlin
+plugins {
+    alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.androidLibrary)
+    alias(libs.plugins.sqldelight)
+    alias(libs.plugins.kotlinxSerialization)
+    id("co.touchlab.skie") version "<<VERIFY_LATEST>>"
+    id("com.codingfeline.buildkonfig") version "<<VERIFY_LATEST>>"
+}
+```
+
+**BuildKonfig** — loads `local.properties` (gitignored) into generated `BuildKonfig.<FIELD>` constants. **Non-secret config only** (cloud names, publishable keys, presets, flags) — values are extractable from the binary; true secrets belong in Cloud Functions Secret Manager (see `templates/api-client.kt.md`):
+```kotlin
+import com.codingfeline.buildkonfig.compiler.FieldSpec
+import java.util.Properties
+
+val localProperties = Properties()
+val localPropertiesFile = rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    localProperties.load(localPropertiesFile.inputStream())
+}
+
+buildkonfig {
+    packageName = "<pkg>"
+    defaultConfigs {
+        buildConfigField(FieldSpec.Type.STRING, "CDN_CLOUD_NAME",
+            localProperties.getProperty("cdn.cloudName", ""))
+        buildConfigField(FieldSpec.Type.STRING, "CDN_UPLOAD_PRESET",
+            localProperties.getProperty("cdn.uploadPreset", ""))
+        buildConfigField(FieldSpec.Type.STRING, "PAYMENTS_PUBLISHABLE_KEY",
+            localProperties.getProperty("payments.publishableKey", ""))
+        buildConfigField(FieldSpec.Type.STRING, "FEATURE_X_ENABLED", "false")
+    }
+}
+```
+
+Backend (Firebase Functions) versions — `firebase-functions`, `firebase-admin`, `zod`, `typescript`, `vitest`, Node engine — are all `<<VERIFY_LATEST>>` against the npm registry (`https://www.npmjs.com/package/<name>`); see `templates/backend/firebase-functions.md`.
