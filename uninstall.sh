@@ -8,7 +8,8 @@ echo "Removing $SKILL_NAME from all known locations..."
 rm -rf "$HOME/.claude/skills/$SKILL_NAME"     2>/dev/null && echo "✓ Claude Code"      || true
 rm -rf "$HOME/.copilot/skills/$SKILL_NAME"    2>/dev/null && echo "✓ Copilot CLI"      || true
 rm -rf "$HOME/.gemini/skills/$SKILL_NAME"     2>/dev/null && echo "✓ Gemini CLI (Legacy)" || true
-rm -rf "$HOME/.gemini/config/skills/$SKILL_NAME" 2>/dev/null && echo "✓ Antigravity"   || true
+rm -rf "$HOME/.gemini/config/skills/$SKILL_NAME" 2>/dev/null && echo "✓ Antigravity (legacy path)" || true
+rm -rf "$HOME/.gemini/antigravity/skills/$SKILL_NAME" 2>/dev/null && echo "✓ Antigravity" || true
 rm -f  "$HOME/.config/aider/kmp-guide.md"     2>/dev/null && echo "✓ Aider"            || true
 rm -f  ".cursor/rules/kmp-clean-architecture.mdc" 2>/dev/null && echo "✓ Cursor (project)"       || true
 rm -f  "$HOME/.cursor/rules/kmp-clean-architecture.mdc" 2>/dev/null && echo "✓ Cursor (global)"  || true

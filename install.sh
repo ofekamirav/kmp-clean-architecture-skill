@@ -17,10 +17,12 @@ rm -rf "$HOME/.claude/skills/$SKILL_NAME"
 cp -r "$SRC_DIR" "$HOME/.claude/skills/$SKILL_NAME"
 echo "✓ Claude Code"
 
-# 2. Antigravity (formerly Gemini CLI)
-mkdir -p "$HOME/.gemini/config/skills"
+# 2. Antigravity (global skills — available in Antigravity IDE/CLI everywhere)
+mkdir -p "$HOME/.gemini/antigravity/skills"
+rm -rf "$HOME/.gemini/antigravity/skills/$SKILL_NAME"
+cp -r "$SRC_DIR" "$HOME/.gemini/antigravity/skills/$SKILL_NAME"
+# clean up legacy wrong path from older installer versions
 rm -rf "$HOME/.gemini/config/skills/$SKILL_NAME"
-cp -r "$SRC_DIR" "$HOME/.gemini/config/skills/$SKILL_NAME"
 echo "✓ Antigravity"
 
 # 3. Copilot CLI

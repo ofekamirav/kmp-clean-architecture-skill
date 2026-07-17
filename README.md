@@ -49,7 +49,7 @@ Every pattern with a newer official alternative is offered as an explicit choice
 | Assistant | Install location |
 |---|---|
 | ![Claude](https://img.shields.io/badge/Claude_Code-D97757?style=flat-square&logo=claude&logoColor=white) | `~/.claude/skills/` |
-| ![Gemini](https://img.shields.io/badge/Antigravity-4285F4?style=flat-square&logo=googlegemini&logoColor=white) | `~/.gemini/config/skills/` |
+| ![Gemini](https://img.shields.io/badge/Antigravity-4285F4?style=flat-square&logo=googlegemini&logoColor=white) | `~/.gemini/antigravity/skills/` (global) or `<project>/.agents/skills/` |
 | ![Cursor](https://img.shields.io/badge/Cursor-000000?style=flat-square) | `~/.cursor/rules/` (global) + `.cursor/rules/` (project) |
 | ![Copilot](https://img.shields.io/badge/GitHub_Copilot-8957E5?style=flat-square&logo=githubcopilot&logoColor=white) | `~/.copilot/skills/` (CLI) + `.github/copilot-instructions.md` (project) |
 
