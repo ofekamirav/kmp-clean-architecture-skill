@@ -38,7 +38,17 @@ internal fun shouldOverwriteLocalWithRemote(remote: <Entity>, existing: <Entity>
 
 ## Impl
 
+`Instant`/`Clock` live in **`kotlin.time`** (kotlinx-datetime 0.7.0 removed its own copies) and are still `@ExperimentalTime` on Kotlin 2.2.x — either annotate the class or opt in module-wide:
+
 ```kotlin
+// shared/build.gradle.kts
+kotlin.sourceSets.all { languageSettings.optIn("kotlin.time.ExperimentalTime") }
+```
+
+```kotlin
+import kotlin.time.Clock
+import kotlin.time.Instant
+
 class <Entity>SyncManagerImpl(
     private val local: <Entity>Dao,
     private val remote: <Entity>RemoteDataSource,

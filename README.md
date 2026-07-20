@@ -57,19 +57,38 @@ Every pattern with a newer official alternative is offered as an explicit choice
 
 ## 🛠️ Setup
 
-### Install
+Pick the row that matches where you use the skill:
+
+| Environment | How to install | Where it lands |
+|---|---|---|
+| **Claude Code (CLI, global)** | `./install.sh` | `~/.claude/skills/kmp-clean-architecture/` — every project on this machine |
+| **Claude Code (one repo / web / cloud sessions)** | `cd <your-app-repo> && /path/to/this-repo/install.sh --project` | `<repo>/.claude/skills/kmp-clean-architecture/` — commit it; anyone who clones (and Claude Code web/cloud) gets it |
+| **Claude Code via plugin marketplace** | `/plugin marketplace add ofekamirav/kmp-clean-architecture-skill` then `/plugin install kmp-clean-architecture@kmp-clean-architecture-skill` | Claude Code plugin cache, auto-updatable via `/plugin marketplace update` |
+| **Codex (CLI skills)** | `./install.sh` | `~/.codex/skills/kmp-clean-architecture/` |
+| **Codex (plugin)** | Repo ships `.agents/plugins/marketplace.json` + `plugins/kmp-clean-architecture/` (`.codex-plugin/plugin.json`) — add this repo as a marketplace in Codex and install from it | Codex plugin cache |
+| **Cursor** | `./install.sh` | `~/.cursor/skills/kmp-clean-architecture/` (new skills standard) + `~/.cursor/rules/*.mdc` (legacy rule, kept for back-compat) |
+| **Antigravity** | `./install.sh` | `~/.gemini/antigravity/skills/kmp-clean-architecture/` |
+| **Copilot CLI** | `./install.sh` | `~/.copilot/skills/kmp-clean-architecture/` |
+| **Claude app (chat / Cowork panel)** | Zip the `kmp-clean-architecture/` folder and upload via **Settings → Skills** | Claude app skill storage — a separate channel: it is NOT pulled from this repo or any link, so re-upload the zip to update |
 
 ```bash
 chmod +x install.sh
-./install.sh
+./install.sh              # global install (all assistants on this machine)
+./install.sh --project    # from an app repo: checked-in .claude/skills/ copy
 ```
 
-This will:
-1. Compile references + templates into a single `kmp-guide.md` (generic guide)
-2. Generate the Cursor `.mdc` rule and Copilot instructions
-3. Copy the skill to every supported assistant directory on your machine
+`install.sh` first rebuilds the derived variants (generic guide, Cursor `.mdc`, Copilot instructions, Codex plugin snapshot), then copies. Running it inside this repo installs **global** targets only (guard against committing build snapshots into the skill repo).
 
-> Running inside this repo installs **global** targets only. To add project-level rules to your app repo, copy `cursor/kmp-clean-architecture.mdc` → `.cursor/rules/`, `copilot/copilot-instructions.md` → `.github/`, or `generic/kmp-guide.md` → project root.
+### Updating
+
+Every install path above creates a **static copy** — nothing updates by itself:
+
+- **Project install** (`.claude/skills/` in your repo): `git pull` this repo, re-run `install.sh --project`, commit.
+- **Plugin install** (Claude Code): `/plugin marketplace update kmp-clean-architecture-skill`.
+- **Global installs** (Claude/Codex/Cursor/Antigravity/Copilot): `git pull` here, re-run `./install.sh`.
+- **Claude app zip**: re-zip and re-upload via Settings → Skills.
+
+Stale copies mostly hurt through **library versions**: templates never hardcode versions (`<<VERIFY_LATEST>>` tokens), and `kmp-clean-architecture/scripts/check-versions.sh` queries Maven Central for current stable releases — so even an old copy generates correct dependencies as long as you let the skill run its version check. Update the copy itself when templates/patterns change (see commit history).
 
 ### Uninstall
 
@@ -89,6 +108,78 @@ The skill activates and asks the STEP 0 direction questions before generating a 
 
 ---
 
+## 🎬 Example output
+
+Say to your assistant (inside a project already scaffolded with this skill):
+
+```
+add a matches feature
+```
+
+After confirming the data strategy (offline-first here), the skill writes the spec first, then generates the full vertical slice:
+
+```
+.claude/docs/matches/spec.md                                  # versioned spec (Goals, GIVEN/WHEN/THEN)
+shared/src/commonMain/kotlin/<pkg>/
+├── domain/
+│   ├── model/matches/Match.kt                                # + MatchInput, MatchError
+│   ├── repository/MatchRepository.kt
+│   └── usecase/matches/
+│       ├── ObserveMatchesUseCase.kt
+│       ├── CreateMatchUseCase.kt
+│       └── DeleteMatchUseCase.kt
+├── data/
+│   ├── local/dao/MatchDao.kt
+│   ├── remote/dto/MatchDto.kt                                # + toDomain()/toDto()
+│   ├── remote/datasource/matches/MatchRemoteDataSource(.Service).kt
+│   └── repository/MatchRepositoryImpl.kt                     # offline-first, optimistic writes
+├── features/matches/
+│   ├── MatchesState.kt · MatchesEvent.kt · MatchesUseCases.kt
+│   └── MatchesViewModel.kt
+└── utils/errorMappers/MatchErrorMapper.kt                    # + MatchOperation enum
+shared/src/commonMain/sqldelight/<pkg>/match.sq               # sync_state + rollback queries
+composeApp/.../presentation/screens/matches/MatchesScreen.kt
+```
+
+…plus the Koin registrations (`single` repo/use cases, `factory` ViewModel). The ViewModel that comes out:
+
+```kotlin
+class MatchesViewModel(
+    private val useCases: MatchesUseCases,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow<MatchesState>(MatchesState.Loading)
+    val uiState: StateFlow<MatchesState> = _uiState.asStateFlow()
+
+    private fun observe() {
+        viewModelScope.launch {
+            useCases.observe()
+                .collect { result ->
+                    _uiState.value = when (result) {
+                        is Result.Success -> MatchesState.Loaded(result.data ?: emptyList())
+                        is Result.Failure -> MatchesState.Error(result.error?.message ?: "Unknown")
+                    }
+                }
+        }
+    }
+    // onEvent(MatchesEvent) → create/delete with optimistic local writes
+}
+```
+
+This exact slice is compile-verified against current library versions (Kotlin 2.2, Ktor 3.2, Koin 4.1, SqlDelight 2.1, gitlive 2.1) on both `androidTarget` and `iosSimulatorArm64`.
+
+## 🚫 What this skill does NOT do
+
+| Out of scope | Use instead |
+|---|---|
+| Google Maps UI (map views, markers, camera) | Official Maps SDKs per platform; only Places autocomplete/details is covered |
+| RevenueCat / in-app purchases & subscriptions | Vendor docs |
+| Analytics/attribution SDKs (Amplitude, AppsFlyer…) | Vendor docs |
+| Push-notification campaign tooling / deep-link routing beyond the shell VM hook | FCM + platform docs |
+| CI/CD pipelines beyond the version-check workflow | Your CI of choice |
+
+---
+
 ## 📂 Project Structure
 
 ```
@@ -98,10 +189,11 @@ The skill activates and asks the STEP 0 direction questions before generating a 
 │   ├── templates/               # UseCase, Repository (per data strategy), ViewModel (modern+legacy),
 │   │   │                        # MainViewModel shell, SessionManager, Navigation (Nav3 + Android/iOS),
 │   │   │                        # SqlDelight, Firestore RemoteDataSource, SyncManager,
-│   │   │                        # Koin, error handling, external API client, Screen
+│   │   │                        # Koin, error handling, external API client, Screen,
+│   │   │                        # Google Places proxy, feature spec
 │   │   └── backend/             # Firebase Functions scaffold + withCallable wrapper,
 │   │                            # callable client (KMP), signed image upload, AI/LLM proxy + RAG
-│   ├── checklists/              # new-project / new-feature end-to-end checklists
+│   ├── checklists/              # new-project / new-feature / modify-feature checklists
 │   └── scripts/                 # check-versions.sh (version drift self-check)
 ├── scripts/                     # Build scripts (generic / cursor / copilot variants)
 ├── install.sh                   # Build & install to all assistants

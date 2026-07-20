@@ -5,7 +5,7 @@ Local cache with a freshness stamp; remote authoritative on conflict. Reads emit
 Best for: read-heavy features with occasional writes (catalogs, profiles, reference data).
 
 **RemoteDataSource contract (unified — see `templates/remote-datasource.kt.md`):**
-- `observe(uid): Flow<List<<Entity>>>` — domain models, parsing + snapshot-error swallowing inside the data source.
+- `fetchAll(uid): Result<List<<Entity>>, Error>` — one-shot get used by `refresh()` (hybrid does NOT need the realtime `observe` stream; add `fetchAll` to the data source per the "One-shot fetchAll" section of `templates/remote-datasource.kt.md`).
 - Suspend CRUD returns `Result<T, Error>` — the data source catches → `ErrorParser.parse` → `<Entity>ErrorMapper` → `Result.Failure`. It never throws.
 
 ## Interface
@@ -46,6 +46,30 @@ DELETE FROM <entity>;
 
 deleteById:
 DELETE FROM <entity> WHERE id = ?;
+```
+
+## DAO wrapper
+
+Same style as the offline-first DAO (`templates/sqldelight.kt.md`) but much smaller. Note the aggregate query: SqlDelight wraps `SELECT MIN(...)` in a generated row type — unwrap its field:
+
+```kotlin
+class <Entity>Dao(private val queries: <Entity>Queries) {
+
+    fun observeAll(): Flow<List<<Entity>>> =
+        queries.selectAll().asFlow().mapToList(Dispatchers.Default)
+            .map { rows -> rows.map { it.toDomain() } }
+
+    suspend fun oldestCacheStamp(): Long? =
+        queries.oldestCacheStamp().executeAsOneOrNull()?.MIN
+
+    fun upsert(entity: <Entity>, cachedAt: Long) =
+        queries.upsert(entity.id, /* domain columns... */, cachedAt)
+
+    fun deleteAll() = queries.deleteAll()
+    fun deleteById(id: String) = queries.deleteById(id)
+
+    fun transaction(block: () -> Unit) = queries.transaction { block() }
+}
 ```
 
 ## Impl
@@ -92,11 +116,14 @@ class <Entity>RepositoryImpl(
             is Result.Failure -> r
         }
 
+    // remote.update returns Result<Unit> (unified contract) — on success cache
+    // the entity we sent (write-through) and return it; forwarding `r` directly
+    // is a compile error (Unit is not <Entity>).
     override suspend fun update(entity: <Entity>): Result<<Entity>, Error> =
         when (val r = remote.update(entity.toDto(), entity.id)) {
             is Result.Success -> {
-                r.data?.let { local.upsert(it, cachedAt = clock()) }
-                r
+                local.upsert(entity, cachedAt = clock())
+                Result.Success(entity)
             }
             is Result.Failure -> r
         }
@@ -105,7 +132,7 @@ class <Entity>RepositoryImpl(
         when (val r = remote.delete(id)) {
             is Result.Success -> {
                 local.deleteById(id)
-                r
+                Result.Success(true)
             }
             is Result.Failure -> r
         }
