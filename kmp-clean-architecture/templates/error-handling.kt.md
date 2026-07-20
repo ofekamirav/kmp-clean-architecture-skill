@@ -68,8 +68,10 @@ object ErrorParser {
 
 **`shared/src/commonMain/kotlin/<pkg>/utils/errorMappers/<Domain>ErrorMapper.kt`**
 ```kotlin
+// Must cover every operation the feature's data sources reference — the CRUD
+// templates use FETCH, GET_BY_ID, UPSERT, DELETE; add domain-specific ops on top.
 enum class BookingOperation {
-    FETCH, GET_BY_ID, UPSERT, APPROVE, REJECT, CANCEL,
+    FETCH, GET_BY_ID, UPSERT, DELETE, APPROVE, REJECT, CANCEL,
     START_RENTAL, VERIFY_CODE, END_RENTAL, GENERIC,
 }
 
@@ -101,6 +103,7 @@ object BookingErrorMapper {
                 BookingOperation.START_RENTAL -> "Failed to start rental. Try again."
                 BookingOperation.END_RENTAL -> "Failed to end rental. Try again."
                 BookingOperation.UPSERT -> "Failed to save booking. Try again."
+                BookingOperation.DELETE -> "Failed to delete booking. Try again."
                 BookingOperation.GET_BY_ID -> "Could not load this booking. Try again."
                 BookingOperation.GENERIC -> "Something went wrong. Try again."
             }

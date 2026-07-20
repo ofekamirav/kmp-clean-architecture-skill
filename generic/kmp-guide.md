@@ -40,7 +40,7 @@ Both documented in `templates/viewmodel.kt.md` (Option A / Option B).
 2. **Functions as secret proxy** — thin callables hiding third-party API keys (weather, LLM, CDN).
 3. **Full backend** — callables with validation/orchestration + webhooks (multi-party writes, money flows — the skill scaffolds the Functions infra; domain-specific orchestration is up to you).
 
-Also ask: **any of media upload / AI features?** Each gates a `templates/backend/*` file.
+Also ask: **any of media upload / AI features / place search (addresses, venues)?** Media upload and AI each gate a `templates/backend/*` file; place search gates `templates/places.kt.md` (Places key server-side only).
 
 **Q5 — UI stack?**
 - **Compose Multiplatform** (Android + iOS shared UI) — pair with **Navigation 3** (modern; `templates/navigation.kt.md`)
@@ -60,6 +60,7 @@ Branch templates on answers:
 - Q4b = 2 or 3 → `templates/backend/firebase-functions.md` + `templates/backend/callable-client.kt.md`
 - Media upload → `templates/backend/image-upload.md`
 - AI features → `templates/backend/ai-proxy.md`
+- Place search → `templates/places.kt.md`
 
 ## Navigation
 
@@ -85,9 +86,22 @@ Branch templates on answers:
 | Callable client (KMP side) | `templates/backend/callable-client.kt.md` |
 | Image upload (signed CDN) | `templates/backend/image-upload.md` |
 | AI/LLM proxy + local prediction cache + RAG | `templates/backend/ai-proxy.md` |
+| Google Places (autocomplete/details via Callable proxy) | `templates/places.kt.md` |
 | Compose Screen binding | `templates/screen.kt.md` |
+| Feature spec (versioned, GIVEN/WHEN/THEN) | `templates/feature-spec.md` |
 | New KMP project | `checklists/new-project.md` |
 | Add feature end-to-end | `checklists/new-feature.md` |
+| Modify existing feature (spec-first) | `checklists/modify-feature.md` |
+
+## Out of Scope
+
+This skill deliberately does NOT cover the following — do not improvise generic patterns for them; tell the developer they are out of scope and point at the official docs instead:
+
+- **Google Maps UI** (map views, markers, camera, clustering) — platform UI concern; only Places autocomplete/details data flow is covered (`templates/places.kt.md`).
+- **RevenueCat / in-app purchases & subscriptions.**
+- **Push-notification UI/deep-link routing beyond the shell VM hook** — FCM token plumbing is referenced, vendor campaign tooling is not.
+- **Analytics/attribution SDKs** (Amplitude, AppsFlyer, …).
+- **CI/CD pipelines beyond the version-check workflow.**
 
 ## Core Rules
 
@@ -106,6 +120,7 @@ Branch templates on answers:
 12b. **Money / cross-user invariant writes go through a Callable**, never direct Firestore from client. Reads may subscribe to Firestore directly.
 13. **No hardcoded library versions** — `<<VERIFY_LATEST>>` + verify via `reference/tech-stack.md` sources.
 14. **Always re-throw `CancellationException`** in catch blocks. Never swallow.
+15. **Every feature has a versioned `spec.md`** at `.claude/docs/<feature>/spec.md` (`templates/feature-spec.md`); modifications go through `checklists/modify-feature.md` (spec update + version bump + changelog in the same commit), never hand-edited.
 
 ## Version Resilience Protocol
 
@@ -1252,8 +1267,10 @@ object ErrorParser {
 
 **`shared/src/commonMain/kotlin/<pkg>/utils/errorMappers/<Domain>ErrorMapper.kt`**
 ```kotlin
+// Must cover every operation the feature's data sources reference — the CRUD
+// templates use FETCH, GET_BY_ID, UPSERT, DELETE; add domain-specific ops on top.
 enum class BookingOperation {
-    FETCH, GET_BY_ID, UPSERT, APPROVE, REJECT, CANCEL,
+    FETCH, GET_BY_ID, UPSERT, DELETE, APPROVE, REJECT, CANCEL,
     START_RENTAL, VERIFY_CODE, END_RENTAL, GENERIC,
 }
 
@@ -1285,6 +1302,7 @@ object BookingErrorMapper {
                 BookingOperation.START_RENTAL -> "Failed to start rental. Try again."
                 BookingOperation.END_RENTAL -> "Failed to end rental. Try again."
                 BookingOperation.UPSERT -> "Failed to save booking. Try again."
+                BookingOperation.DELETE -> "Failed to delete booking. Try again."
                 BookingOperation.GET_BY_ID -> "Could not load this booking. Try again."
                 BookingOperation.GENERIC -> "Something went wrong. Try again."
             }
@@ -1375,6 +1393,70 @@ scope.launch {
 6. **Business codes matched in `combined` string** — backend/Firebase Functions return codes like `BOOKING_NOT_FOUND`.
 7. **`DebugErrorInfo` for logging only.** Never render to UI. Ship to Crashlytics/Sentry.
 8. **`message` field is UI-ready.** For i18n later, replace with resource keys at presentation layer.
+### feature-spec
+
+# Feature Spec Template
+
+**Location:** `.claude/docs/<feature>/spec.md` — OUTSIDE the feature's source tree, versioned in git.
+
+The spec is the contract for a feature. It is written BEFORE the code (see `checklists/new-feature.md`) and updated with EVERY change to the feature (see `checklists/modify-feature.md`). Code and spec must never drift: if the code changes behavior, the spec gets a version bump + changelog entry in the same commit.
+
+## Template
+
+```markdown
+# <Feature> Spec
+
+| | |
+|---|---|
+| **Version** | 1.0.0 |
+| **Status** | Draft \| Approved \| Implemented \| Deprecated |
+| **Created** | <YYYY-MM-DD> |
+| **Modified** | <YYYY-MM-DD> |
+
+## Goals
+
+- <What this feature must do, one bullet per user-visible outcome>
+
+## Non-goals
+
+- <Explicitly out of scope — prevents scope creep and "while I'm here" edits>
+
+## Design Decisions
+
+| Decision | Rationale | Rejected alternatives |
+|---|---|---|
+| Offline-first with `sync_state` columns | Usable without network; optimistic writes | Online-first (blocks UX on network); hybrid TTL cache (stale reads unacceptable here) |
+| <Entity> owns `updatedAt` for conflict resolution | Last-write-wins needs a comparable stamp | Vector clocks (overkill for single-user data) |
+
+## Requirements
+
+### R1 — <short name>
+
+- **GIVEN** <precondition / state>
+- **WHEN** <action / event>
+- **THEN** <observable outcome>
+
+### R2 — <short name>
+
+- **GIVEN** a signed-in user with no network
+- **WHEN** they create a <Entity>
+- **THEN** the item appears immediately with `PENDING_CREATE`, and syncs when network returns
+
+## Changelog
+
+| Version | Date | Change |
+|---|---|---|
+| 1.0.0 | <YYYY-MM-DD> | Initial spec |
+```
+
+## Rules
+
+1. **One spec per feature**, at `.claude/docs/<feature>/spec.md`. Never inside `shared/src/`.
+2. **Semver-ish versioning:** patch = clarification, minor = new requirement, major = changed/removed behavior.
+3. **Requirements are GIVEN/WHEN/THEN** — testable, each maps to at least one unit/UI test.
+4. **Design Decisions table records the "why"** — including what was rejected, so the next agent doesn't re-litigate.
+5. **Every code change to the feature = version bump + changelog entry** in the same commit (`checklists/modify-feature.md`).
+
 ### koin-module.kt
 
 # Koin AppModule Template
@@ -2117,6 +2199,232 @@ Nav3 notes:
 - Use a `navigateSafe` extension on Android that no-ops when the destination route doesn't exist or is the current route — protects against double-taps and events firing mid-transition.
 - `onEnum(of:)` is SKIE's exhaustive-switch bridge for Kotlin sealed classes; without SKIE you'd chain `if let ... as?` casts.
 
+### places.kt
+
+# Google Places Template (autocomplete + place details)
+
+Address/venue search in KMP shared code. Pairs with `templates/backend/firebase-functions.md` (server) and `templates/backend/callable-client.kt.md` (client pattern).
+
+> **The rule (Core Rule 12):** the Places API key NEVER ships in the client — it is a billed secret. Do NOT use the platform Places SDKs (Android `com.google.android.libraries.places`, iOS `GooglePlaces`) — both require embedding the key in the binary. Proxy through Firebase Callables instead; the key lives in Secret Manager (`defineSecret("PLACES_API_KEY")`). This is the same decision as `templates/api-client.kt.md` Variant B.
+
+Because the transport is a callable, the whole integration is **pure commonMain — no expect/actual needed**. The only platform-specific piece is an optional device-location provider for location bias (see `reference/module-structure.md`, `LocationProvider` expect/actual):
+
+```kotlin
+// Only if you bias results by device location:
+expect class LocationProvider {
+    suspend fun lastKnown(): LatLng?      // null when permission denied / unavailable
+}
+```
+
+## Domain models
+
+**`shared/src/commonMain/kotlin/<pkg>/domain/model/places/Place.kt`**
+```kotlin
+data class PlaceSuggestion(
+    val placeId: String,
+    val primaryText: String,      // "Cafe Rimon"
+    val secondaryText: String,    // "Ben Yehuda St 12, Jerusalem"
+)
+
+data class PlaceDetails(
+    val placeId: String,
+    val name: String,
+    val address: String,
+    val lat: Double,
+    val lng: Double,
+)
+
+data class LatLng(val lat: Double, val lng: Double)
+```
+
+**`shared/src/commonMain/kotlin/<pkg>/domain/model/places/PlacesError.kt`** — implements `Error`, same shape as every `<Feature>Error` (`templates/error-handling.kt.md`).
+
+## Error mapper
+
+**`shared/src/commonMain/kotlin/<pkg>/utils/errorMappers/PlacesErrorMapper.kt`**
+```kotlin
+enum class PlacesOperation { AUTOCOMPLETE, PLACE_DETAILS, GENERIC }
+
+object PlacesErrorMapper {
+    fun toUserMessage(parsed: ParsedError, operation: PlacesOperation = PlacesOperation.GENERIC): String {
+        val combined = "${parsed.code?.uppercase()?.replace("-", "_") ?: ""} ${parsed.rawMessage?.uppercase() ?: ""}"
+        return when {
+            "RESOURCE_EXHAUSTED" in combined -> "Too many searches. Try again in a moment."
+            "UNAVAILABLE" in combined -> "Check your network connection and try again."
+            "TIMEOUT" in combined -> "Request timed out. Try again."
+            else -> when (operation) {
+                PlacesOperation.AUTOCOMPLETE -> "Address search failed. Try again."
+                PlacesOperation.PLACE_DETAILS -> "Could not load this place. Try again."
+                PlacesOperation.GENERIC -> "Something went wrong. Try again."
+            }
+        }
+    }
+}
+```
+
+## DTOs (client — mirror the callable's return shape)
+
+**`shared/src/commonMain/kotlin/<pkg>/data/remote/dto/places/PlaceDtos.kt`**
+```kotlin
+@Serializable
+data class AutocompleteRequest(
+    val query: String,
+    val sessionToken: String,           // one token per search session — see Billing note
+    val lat: Double? = null,            // optional location bias
+    val lng: Double? = null,
+)
+
+@Serializable
+data class PlaceSuggestionDto(
+    val placeId: String = "",
+    val primaryText: String = "",
+    val secondaryText: String = "",
+)
+
+@Serializable
+data class AutocompleteResponseDto(val suggestions: List<PlaceSuggestionDto> = emptyList())
+
+@Serializable
+data class PlaceDetailsRequest(val placeId: String, val sessionToken: String)
+
+@Serializable
+data class PlaceDetailsDto(
+    val placeId: String = "",
+    val name: String = "",
+    val address: String = "",
+    val lat: Double = 0.0,
+    val lng: Double = 0.0,
+)
+```
+
+**DTO ↔ domain via extension functions** (Core Rule 9), alongside the DTOs:
+```kotlin
+fun PlaceSuggestionDto.toDomain(): PlaceSuggestion =
+    PlaceSuggestion(placeId = placeId, primaryText = primaryText, secondaryText = secondaryText)
+
+fun PlaceDetailsDto.toDomain(): PlaceDetails =
+    PlaceDetails(placeId = placeId, name = name, address = address, lat = lat, lng = lng)
+```
+
+## RemoteDataSource (commonMain, callable client)
+
+**`shared/src/commonMain/kotlin/<pkg>/data/remote/datasource/places/PlacesRemoteDataSource.kt`**
+```kotlin
+interface PlacesRemoteDataSource {
+    suspend fun autocomplete(query: String, sessionToken: String, bias: LatLng? = null): Result<List<PlaceSuggestion>, Error>
+    suspend fun placeDetails(placeId: String, sessionToken: String): Result<PlaceDetails, Error>
+}
+
+class PlacesRemoteDataSourceService(
+    private val functions: FirebaseFunctions,
+) : PlacesRemoteDataSource {
+
+    private fun toPlacesError(t: Throwable, op: PlacesOperation): PlacesError {
+        val parsed = ErrorParser.parse(t)
+        platformLogger("PlacesRemote", "${op.name} failed: code=${parsed.code}")
+        return PlacesError(
+            message = PlacesErrorMapper.toUserMessage(parsed, op),
+            debugInfo = DebugErrorInfo(code = parsed.code, rawMessage = parsed.rawMessage),
+        )
+    }
+
+    override suspend fun autocomplete(query: String, sessionToken: String, bias: LatLng?): Result<List<PlaceSuggestion>, Error> = try {
+        val result = functions.httpsCallable("placesAutocomplete")
+            .invoke(AutocompleteRequest(query = query, sessionToken = sessionToken, lat = bias?.lat, lng = bias?.lng))
+        val dto: AutocompleteResponseDto = result.data()
+        Result.Success(dto.suggestions.map { it.toDomain() })
+    } catch (e: CancellationException) { throw e }
+    catch (t: Throwable) { Result.Failure(toPlacesError(t, PlacesOperation.AUTOCOMPLETE)) }
+
+    override suspend fun placeDetails(placeId: String, sessionToken: String): Result<PlaceDetails, Error> = try {
+        val result = functions.httpsCallable("placeDetails")
+            .invoke(PlaceDetailsRequest(placeId = placeId, sessionToken = sessionToken))
+        val dto: PlaceDetailsDto = result.data()
+        Result.Success(dto.toDomain())
+    } catch (e: CancellationException) { throw e }
+    catch (t: Throwable) { Result.Failure(toPlacesError(t, PlacesOperation.PLACE_DETAILS)) }
+}
+```
+
+## Server side (Functions, TypeScript — Places API (New) REST)
+
+Thin proxy per `templates/backend/firebase-functions.md` (`withCallable` + zod + rate limit). The key stays server-side in the `X-Goog-Api-Key` header:
+
+```ts
+const PLACES_API_KEY = defineSecret("PLACES_API_KEY");
+
+export const placesAutocomplete = withCallable(
+  { secrets: [PLACES_API_KEY], schema: autocompleteSchema, rateLimit: { perMinute: 30 } },
+  async ({ query, sessionToken, lat, lng }) => {
+    const res = await fetch("https://places.googleapis.com/v1/places:autocomplete", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": PLACES_API_KEY.value(),
+      },
+      body: JSON.stringify({
+        input: query,
+        sessionToken,
+        ...(lat != null && lng != null
+          ? { locationBias: { circle: { center: { latitude: lat, longitude: lng }, radius: 20000 } } }
+          : {}),
+      }),
+    });
+    if (!res.ok) throw new HttpsError("internal", "PLACES_UPSTREAM_ERROR");
+    const body = await res.json();
+    // Re-shape to the client DTO — never return the raw provider payload.
+    return {
+      suggestions: (body.suggestions ?? []).map((s: any) => ({
+        placeId: s.placePrediction?.placeId ?? "",
+        primaryText: s.placePrediction?.structuredFormat?.mainText?.text ?? "",
+        secondaryText: s.placePrediction?.structuredFormat?.secondaryText?.text ?? "",
+      })),
+    };
+  },
+);
+
+export const placeDetails = withCallable(
+  { secrets: [PLACES_API_KEY], schema: placeDetailsSchema, rateLimit: { perMinute: 30 } },
+  async ({ placeId, sessionToken }) => {
+    const res = await fetch(
+      `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?sessionToken=${encodeURIComponent(sessionToken)}`,
+      {
+        headers: {
+          "X-Goog-Api-Key": PLACES_API_KEY.value(),
+          "X-Goog-FieldMask": "id,displayName,formattedAddress,location",
+        },
+      },
+    );
+    if (!res.ok) throw new HttpsError("internal", "PLACES_UPSTREAM_ERROR");
+    const p = await res.json();
+    return {
+      placeId: p.id ?? "",
+      name: p.displayName?.text ?? "",
+      address: p.formattedAddress ?? "",
+      lat: p.location?.latitude ?? 0,
+      lng: p.location?.longitude ?? 0,
+    };
+  },
+);
+```
+
+## Koin
+
+```kotlin
+// commonModule
+single<PlacesRemoteDataSource> { PlacesRemoteDataSourceService(get()) }
+```
+
+Consumed by a use case (`GetPlaceSuggestionsUseCase`) or directly by the feature's repository — no local DB table needed; suggestions are ephemeral (remote-only strategy, `templates/repository/remote-only.kt.md`).
+
+## Notes
+
+- **Billing / session tokens:** generate ONE `sessionToken` (`idGenerator.generateId()`) when the user starts typing, reuse it for every autocomplete keystroke AND the final `placeDetails` call, then discard it. This groups the whole search into one billed session instead of per-keystroke charges.
+- **Debounce in the ViewModel** (~300ms) before calling autocomplete — every keystroke is a billable upstream request; the server rate limit is the backstop, not the UX.
+- **`X-Goog-FieldMask` is mandatory** on Place Details (New) and controls billing tier — request only the fields you map.
+- **Google Maps UI (map views, markers, camera) is out of scope** for this skill — see "Out of Scope" in `SKILL.md`. Map rendering is a platform UI concern (Compose `MapView` interop / SwiftUI `Map`), not shared-module logic.
+- Endpoint shapes verified against Places API (New) docs at authoring time — re-verify field names at generation time (`https://developers.google.com/maps/documentation/places/web-service/op-overview`).
+
 ### remote-datasource.kt
 
 # RemoteDataSource Template (gitlive Firebase)
@@ -2233,6 +2541,26 @@ class <Entity>RemoteDataSourceService(
 }
 ```
 
+## One-shot fetchAll (hybrid strategy)
+
+The hybrid repository's `refresh()` (`templates/repository/hybrid.kt.md`) needs a one-shot get, not the realtime stream. Add this to the interface for hybrid features (hybrid features can skip `observe` entirely):
+
+```kotlin
+// Interface addition:
+suspend fun fetchAll(uid: String): Result<List<<Entity>>, Error>
+
+// Impl:
+override suspend fun fetchAll(uid: String): Result<List<<Entity>>, Error> = withContext(ioDispatcher) {
+    try {
+        val snapshot = collection.where { "ownerId" equalTo uid }.get()
+        Result.Success(snapshot.documents.mapNotNull { doc ->
+            runCatching { doc.data<<Entity>Dto>().toDomain(doc.id) }.getOrNull()
+        })
+    } catch (ce: CancellationException) { throw ce }
+    catch (e: Throwable) { Result.Failure(to<Entity>Error(e, <Entity>Operation.FETCH)) }
+}
+```
+
 ## Cloud Function call (server-owned business logic)
 
 When an operation has server-side rules (fees, status checks, multi-doc writes), call a Cloud Function instead of writing documents directly:
@@ -2272,7 +2600,7 @@ Local cache with a freshness stamp; remote authoritative on conflict. Reads emit
 Best for: read-heavy features with occasional writes (catalogs, profiles, reference data).
 
 **RemoteDataSource contract (unified — see `templates/remote-datasource.kt.md`):**
-- `observe(uid): Flow<List<<Entity>>>` — domain models, parsing + snapshot-error swallowing inside the data source.
+- `fetchAll(uid): Result<List<<Entity>>, Error>` — one-shot get used by `refresh()` (hybrid does NOT need the realtime `observe` stream; add `fetchAll` to the data source per the "One-shot fetchAll" section of `templates/remote-datasource.kt.md`).
 - Suspend CRUD returns `Result<T, Error>` — the data source catches → `ErrorParser.parse` → `<Entity>ErrorMapper` → `Result.Failure`. It never throws.
 
 ## Interface
@@ -2313,6 +2641,30 @@ DELETE FROM <entity>;
 
 deleteById:
 DELETE FROM <entity> WHERE id = ?;
+```
+
+## DAO wrapper
+
+Same style as the offline-first DAO (`templates/sqldelight.kt.md`) but much smaller. Note the aggregate query: SqlDelight wraps `SELECT MIN(...)` in a generated row type — unwrap its field:
+
+```kotlin
+class <Entity>Dao(private val queries: <Entity>Queries) {
+
+    fun observeAll(): Flow<List<<Entity>>> =
+        queries.selectAll().asFlow().mapToList(Dispatchers.Default)
+            .map { rows -> rows.map { it.toDomain() } }
+
+    suspend fun oldestCacheStamp(): Long? =
+        queries.oldestCacheStamp().executeAsOneOrNull()?.MIN
+
+    fun upsert(entity: <Entity>, cachedAt: Long) =
+        queries.upsert(entity.id, /* domain columns... */, cachedAt)
+
+    fun deleteAll() = queries.deleteAll()
+    fun deleteById(id: String) = queries.deleteById(id)
+
+    fun transaction(block: () -> Unit) = queries.transaction { block() }
+}
 ```
 
 ## Impl
@@ -2359,11 +2711,14 @@ class <Entity>RepositoryImpl(
             is Result.Failure -> r
         }
 
+    // remote.update returns Result<Unit> (unified contract) — on success cache
+    // the entity we sent (write-through) and return it; forwarding `r` directly
+    // is a compile error (Unit is not <Entity>).
     override suspend fun update(entity: <Entity>): Result<<Entity>, Error> =
         when (val r = remote.update(entity.toDto(), entity.id)) {
             is Result.Success -> {
-                r.data?.let { local.upsert(it, cachedAt = clock()) }
-                r
+                local.upsert(entity, cachedAt = clock())
+                Result.Success(entity)
             }
             is Result.Failure -> r
         }
@@ -2372,7 +2727,7 @@ class <Entity>RepositoryImpl(
         when (val r = remote.delete(id)) {
             is Result.Success -> {
                 local.deleteById(id)
-                r
+                Result.Success(true)
             }
             is Result.Failure -> r
         }
@@ -2585,6 +2940,7 @@ class <Entity>RepositoryImpl(
     private val sessionManager: SessionManager,
 ) : <Entity>Repository {
 
+    @OptIn(ExperimentalCoroutinesApi::class)   // flatMapLatest
     override fun observeAll(): Flow<Result<List<<Entity>>, Error>> =
         sessionManager.observeUid().flatMapLatest { uid ->
             if (uid == null) flowOf(Result.Failure(<Entity>Error(message = "Not signed in")))
@@ -2593,17 +2949,30 @@ class <Entity>RepositoryImpl(
                 .catch { emit(Result.Failure(<entity>Error(ErrorParser.parse(it), <Entity>Operation.FETCH))) }
         }
 
-    // Remote already returns Result with parsed + mapped errors — just forward.
+    // Remote returns Result with parsed + mapped errors. getById/create forward
+    // as-is; update/delete need adapting — the unified RemoteDataSource contract
+    // returns Result<Unit>, the repository contract returns the entity / Boolean.
     override suspend fun getById(id: String) = remote.getById(id)
     override suspend fun create(entity: <Entity>) = remote.create(entity.toDto())
-    override suspend fun update(entity: <Entity>) = remote.update(entity.toDto(), entity.id)
-    override suspend fun delete(id: String) = remote.delete(id)
+
+    override suspend fun update(entity: <Entity>): Result<<Entity>, Error> =
+        when (val r = remote.update(entity.toDto(), entity.id)) {
+            is Result.Success -> Result.Success(entity)
+            is Result.Failure -> r
+        }
+
+    override suspend fun delete(id: String): Result<Boolean, Error> =
+        when (val r = remote.delete(id)) {
+            is Result.Success -> Result.Success(true)
+            is Result.Failure -> r
+        }
 }
 ```
 
 ## Notes
 
 - No DAO. No sync state. Skip SqlDelight scaffolding for this feature.
+- `update`/`delete` CANNOT be one-line forwards: `remote.update`/`remote.delete` return `Result<Unit, Error>` (unified contract) while the repository contract promises `Result<<Entity>, Error>` / `Result<Boolean, Error>` — forwarding directly is a compile error. Branch on the result as above (`Failure` forwards fine — it is `Result<Nothing, Error>`).
 - No raw `Throwable.message` anywhere — the only `catch` (on the observe flow) routes through `ErrorParser` + `<Entity>ErrorMapper` via the `<entity>Error(parsed, op)` factory from `templates/error-handling.kt.md`.
 - "Not signed in" is an authored user-facing message, not an exception leak.
 
@@ -2621,6 +2990,7 @@ class <Entity>RepositoryImpl(
     private val sessionManager: SessionManager,
 ) : <Entity>Repository {
 
+    @OptIn(ExperimentalCoroutinesApi::class)   // flatMapLatest
     override fun observeAll(): Flow<Result<List<<Entity>>, Error>> =
         sessionManager.observeUid().flatMapLatest { uid ->
             if (uid == null) flowOf(Result.Failure(<Entity>Error(message = "Not signed in")))
@@ -2631,12 +3001,24 @@ class <Entity>RepositoryImpl(
 
     override suspend fun getById(id: String) = remote.getById(id)
     override suspend fun create(entity: <Entity>) = remote.create(entity.toDto())
-    override suspend fun update(entity: <Entity>) = remote.update(entity.toDto(), entity.id)
-    override suspend fun delete(id: String) = remote.delete(id)
+
+    // remote.update/delete return Result<Unit> (unified contract) — adapt to the
+    // repository contract; a direct forward is a compile error.
+    override suspend fun update(entity: <Entity>): Result<<Entity>, Error> =
+        when (val r = remote.update(entity.toDto(), entity.id)) {
+            is Result.Success -> Result.Success(entity)
+            is Result.Failure -> r
+        }
+
+    override suspend fun delete(id: String): Result<Boolean, Error> =
+        when (val r = remote.delete(id)) {
+            is Result.Success -> Result.Success(true)
+            is Result.Failure -> r
+        }
 }
 ```
 
-Skip DAO/SqlDelight scaffolding entirely. The suspend methods forward `Result` untouched — the error pipeline already ran in the remote data source.
+Skip DAO/SqlDelight scaffolding entirely. `getById`/`create` forward `Result` untouched — the error pipeline already ran in the remote data source; `update`/`delete` only re-shape the success value (`Unit` → entity / `true`).
 
 ### screen.kt
 
@@ -3041,6 +3423,9 @@ CREATE TABLE <Entity>Entity (
     ownerId TEXT NOT NULL,
     name TEXT NOT NULL,
     createdAt INTEGER NOT NULL,
+    -- Required by the sync manager's last-write-wins conflict rule
+    -- (templates/sync-manager.kt.md, shouldOverwriteLocalWithRemote).
+    updatedAt INTEGER NOT NULL DEFAULT 0,
     sync_state TEXT NOT NULL DEFAULT 'SYNCED',
     pending_op_id TEXT,
     pending_error TEXT,
@@ -3067,8 +3452,8 @@ WHERE sync_state != 'SYNCED'
 ORDER BY createdAt ASC;
 
 insertPendingCreate:
-INSERT OR REPLACE INTO <Entity>Entity(id, ownerId, name, createdAt, sync_state, pending_op_id)
-VALUES (?, ?, ?, ?, 'PENDING_CREATE', ?);
+INSERT OR REPLACE INTO <Entity>Entity(id, ownerId, name, createdAt, updatedAt, sync_state, pending_op_id)
+VALUES (?, ?, ?, ?, ?, 'PENDING_CREATE', ?);
 
 -- Copy current mutable columns aside BEFORE markPendingUpdate, so a failed
 -- remote write can restore them.
@@ -3076,7 +3461,7 @@ snapshotForRollback:
 UPDATE <Entity>Entity SET rollback_name = name WHERE id = ?;
 
 markPendingUpdate:
-UPDATE <Entity>Entity SET name = ?, sync_state = 'PENDING_UPDATE', pending_op_id = ?
+UPDATE <Entity>Entity SET name = ?, updatedAt = ?, sync_state = 'PENDING_UPDATE', pending_op_id = ?
 WHERE id = ?;
 
 markPendingDelete:
@@ -3109,8 +3494,8 @@ DELETE FROM <Entity>Entity WHERE id = ?;
 -- NOT EXISTS guard, a remote snapshot arriving between an optimistic local
 -- write and its upload overwrites the user's un-synced edit = DATA LOSS.
 upsertSyncedOnly:
-INSERT OR REPLACE INTO <Entity>Entity(id, ownerId, name, createdAt, sync_state)
-SELECT ?, ?, ?, ?, 'SYNCED'
+INSERT OR REPLACE INTO <Entity>Entity(id, ownerId, name, createdAt, updatedAt, sync_state)
+SELECT ?, ?, ?, ?, ?, 'SYNCED'
 WHERE NOT EXISTS (
     SELECT 1 FROM <Entity>Entity
     WHERE id = ? AND sync_state IN ('PENDING_CREATE', 'PENDING_UPDATE', 'PENDING_DELETE')
@@ -3123,7 +3508,9 @@ Method names match `templates/repository/offline-first.kt.md` and `templates/syn
 
 **`shared/src/commonMain/kotlin/<pkg>/data/local/dao/<Entity>Dao.kt`**
 ```kotlin
-class <Entity>Dao(private val queries: <Entity>EntityQueries) {
+// SqlDelight names the generated queries class after the .sq FILE, not the
+// table: <entity>.sq → <Entity>Queries (database property: <entity>Queries).
+class <Entity>Dao(private val queries: <Entity>Queries) {
 
     fun observeByOwner(ownerId: String): Flow<List<<Entity>>> =
         queries.observeByOwner(ownerId).asFlow().mapToList(Dispatchers.Default)
@@ -3140,12 +3527,12 @@ class <Entity>Dao(private val queries: <Entity>EntityQueries) {
         queries.getAllOnce().executeAsList().map { it.toDomain() }
 
     fun insertPendingCreate(entity: <Entity>, opId: String) =
-        queries.insertPendingCreate(entity.id, entity.ownerId, entity.name, entity.createdAt, opId)
+        queries.insertPendingCreate(entity.id, entity.ownerId, entity.name, entity.createdAt, entity.updatedAt, opId)
 
     fun snapshotForRollback(id: String) = queries.snapshotForRollback(id)
 
     fun markPendingUpdate(entity: <Entity>, opId: String) =
-        queries.markPendingUpdate(entity.name, opId, entity.id)
+        queries.markPendingUpdate(entity.name, entity.updatedAt, opId, entity.id)
 
     fun markPendingDelete(id: String) = queries.markPendingDelete(id)
     fun markSynced(id: String) = queries.markSynced(id)
@@ -3158,7 +3545,7 @@ class <Entity>Dao(private val queries: <Entity>EntityQueries) {
     // Call inside transaction { } from the repository / sync manager.
     // PENDING_* rows are skipped by the query itself (see upsertSyncedOnly).
     fun upsertSyncedOnly(entities: List<<Entity>>) = entities.forEach { e ->
-        queries.upsertSyncedOnly(e.id, e.ownerId, e.name, e.createdAt, e.id)
+        queries.upsertSyncedOnly(e.id, e.ownerId, e.name, e.createdAt, e.updatedAt, e.id)
     }
 
     fun transaction(block: () -> Unit) = queries.transaction { block() }
@@ -3274,7 +3661,17 @@ internal fun shouldOverwriteLocalWithRemote(remote: <Entity>, existing: <Entity>
 
 ## Impl
 
+`Instant`/`Clock` live in **`kotlin.time`** (kotlinx-datetime 0.7.0 removed its own copies) and are still `@ExperimentalTime` on Kotlin 2.2.x — either annotate the class or opt in module-wide:
+
 ```kotlin
+// shared/build.gradle.kts
+kotlin.sourceSets.all { languageSettings.optIn("kotlin.time.ExperimentalTime") }
+```
+
+```kotlin
+import kotlin.time.Clock
+import kotlin.time.Instant
+
 class <Entity>SyncManagerImpl(
     private val local: <Entity>Dao,
     private val remote: <Entity>RemoteDataSource,
@@ -3495,7 +3892,10 @@ class Create<Entity>UseCase(
     private val session: SessionProvider,   // domain-owned interface, NOT data-layer SessionManager
     private val idGenerator: IdGenerator,
 ) {
-    suspend operator fun invoke(input: <Entity>Input): Result<<Entity>, <Entity>Error> {
+    // Return Result<<Entity>, Error> (the repository's error bound), NOT
+    // Result<<Entity>, <Entity>Error>: Result is covariant in E, so the
+    // repository's Result<<Entity>, Error> does not narrow to the subtype.
+    suspend operator fun invoke(input: <Entity>Input): Result<<Entity>, Error> {
         val userId = session.getUid()
             ?: return Result.Failure(<Entity>Error(message = "Not signed in"))
         if (input.name.isBlank()) {
@@ -3749,6 +4149,43 @@ data class <Feature>UseCases(
 
 ## Checklists
 
+### modify-feature
+
+# Modify Feature Checklist
+
+For ANY change to an existing feature — bugfix, new behavior, refactor that alters contracts. Never hand-edit a feature without updating its spec.
+
+## Phase 0 — Read the spec first
+- [ ] Open `.claude/docs/<feature>/spec.md` — this is the source of truth for intended behavior
+- [ ] No spec exists? STOP: write one first from the current behavior (`templates/feature-spec.md`), commit it, then proceed
+- [ ] Confirm the requested change against Goals / Non-goals — if it contradicts a Non-goal or a Design Decision, surface that to the developer before coding
+
+## Phase 1 — Update the spec
+- [ ] Add/edit the affected GIVEN/WHEN/THEN requirements
+- [ ] New tradeoff taken? Add a row to the Design Decisions table (Decision | Rationale | Rejected alternatives)
+- [ ] Bump **Version** (patch = clarification, minor = new requirement, major = changed/removed behavior)
+- [ ] Update **Modified** date, add a **Changelog** entry
+
+## Phase 2 — Make the change in code
+- [ ] Follow the layer order: domain → data → features → presentation (same as `checklists/new-feature.md`)
+- [ ] Schema change? Add a `.sqm` migration (`templates/sqldelight.kt.md`) — never edit the `.sq` table in place without one
+- [ ] New operation? Extend the feature's `<Feature>Operation` enum + error mapper messages
+- [ ] Contract change on repository/use case? Update every caller — including iOS Swift wrappers
+
+## Phase 3 — Verify
+- [ ] Each changed requirement has a passing test that exercises its GIVEN/WHEN/THEN
+- [ ] Build Android + iOS — no errors
+- [ ] Run the Red Flags list from `checklists/new-feature.md`
+
+## Phase 4 — Commit
+- [ ] Spec update and code change land in the SAME commit/PR
+- [ ] Commit message references the spec version (e.g. `matches: allow rename (spec 1.2.0)`)
+
+## Red Flags — STOP
+- Code change with no spec diff in the same PR → drift; go back to Phase 1
+- Spec says "Non-goal" but the change implements it → decision needed by the developer, not the agent
+- Version bumped but no changelog entry (or vice versa) → fix before commit
+
 ### new-feature
 
 # New Feature Checklist (end-to-end)
@@ -3758,8 +4195,13 @@ Feature name `<feat>`, entity `<Entity>`.
 ## Phase 0 — Confirm strategy
 - [ ] Same data strategy as rest of project? Document if different.
 
+## Phase 0b — Write the spec (before any code)
+- [ ] Write `spec.md` to `.claude/docs/<feat>/spec.md` using `templates/feature-spec.md` (Goals / Non-goals, Design Decisions table, GIVEN/WHEN/THEN requirements)
+- [ ] Version starts at 1.0.0, status Draft; flip to Approved once the developer signs off
+- [ ] Later modifications to this feature go through `checklists/modify-feature.md` — never hand-edit code without a spec update
+
 ## Phase 1 — Domain (pure)
-- [ ] `domain/model/<feat>/<Entity>.kt` — data class + enums + `SyncState` field if offline-first
+- [ ] `domain/model/<feat>/<Entity>.kt` — data class + enums + `SyncState` and `updatedAt: Long` fields if offline-first (conflict rule + sync_state columns need them)
 - [ ] `domain/model/<feat>/<Feature>Error.kt` — implements `Error`
 - [ ] `domain/repository/<Entity>Repository.kt` — interface
 - [ ] `domain/usecase/<feat>/` — one file per UseCase

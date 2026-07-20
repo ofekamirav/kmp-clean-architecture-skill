@@ -28,6 +28,9 @@ CREATE TABLE <Entity>Entity (
     ownerId TEXT NOT NULL,
     name TEXT NOT NULL,
     createdAt INTEGER NOT NULL,
+    -- Required by the sync manager's last-write-wins conflict rule
+    -- (templates/sync-manager.kt.md, shouldOverwriteLocalWithRemote).
+    updatedAt INTEGER NOT NULL DEFAULT 0,
     sync_state TEXT NOT NULL DEFAULT 'SYNCED',
     pending_op_id TEXT,
     pending_error TEXT,
@@ -54,8 +57,8 @@ WHERE sync_state != 'SYNCED'
 ORDER BY createdAt ASC;
 
 insertPendingCreate:
-INSERT OR REPLACE INTO <Entity>Entity(id, ownerId, name, createdAt, sync_state, pending_op_id)
-VALUES (?, ?, ?, ?, 'PENDING_CREATE', ?);
+INSERT OR REPLACE INTO <Entity>Entity(id, ownerId, name, createdAt, updatedAt, sync_state, pending_op_id)
+VALUES (?, ?, ?, ?, ?, 'PENDING_CREATE', ?);
 
 -- Copy current mutable columns aside BEFORE markPendingUpdate, so a failed
 -- remote write can restore them.
@@ -63,7 +66,7 @@ snapshotForRollback:
 UPDATE <Entity>Entity SET rollback_name = name WHERE id = ?;
 
 markPendingUpdate:
-UPDATE <Entity>Entity SET name = ?, sync_state = 'PENDING_UPDATE', pending_op_id = ?
+UPDATE <Entity>Entity SET name = ?, updatedAt = ?, sync_state = 'PENDING_UPDATE', pending_op_id = ?
 WHERE id = ?;
 
 markPendingDelete:
@@ -96,8 +99,8 @@ DELETE FROM <Entity>Entity WHERE id = ?;
 -- NOT EXISTS guard, a remote snapshot arriving between an optimistic local
 -- write and its upload overwrites the user's un-synced edit = DATA LOSS.
 upsertSyncedOnly:
-INSERT OR REPLACE INTO <Entity>Entity(id, ownerId, name, createdAt, sync_state)
-SELECT ?, ?, ?, ?, 'SYNCED'
+INSERT OR REPLACE INTO <Entity>Entity(id, ownerId, name, createdAt, updatedAt, sync_state)
+SELECT ?, ?, ?, ?, ?, 'SYNCED'
 WHERE NOT EXISTS (
     SELECT 1 FROM <Entity>Entity
     WHERE id = ? AND sync_state IN ('PENDING_CREATE', 'PENDING_UPDATE', 'PENDING_DELETE')
@@ -110,7 +113,9 @@ Method names match `templates/repository/offline-first.kt.md` and `templates/syn
 
 **`shared/src/commonMain/kotlin/<pkg>/data/local/dao/<Entity>Dao.kt`**
 ```kotlin
-class <Entity>Dao(private val queries: <Entity>EntityQueries) {
+// SqlDelight names the generated queries class after the .sq FILE, not the
+// table: <entity>.sq → <Entity>Queries (database property: <entity>Queries).
+class <Entity>Dao(private val queries: <Entity>Queries) {
 
     fun observeByOwner(ownerId: String): Flow<List<<Entity>>> =
         queries.observeByOwner(ownerId).asFlow().mapToList(Dispatchers.Default)
@@ -127,12 +132,12 @@ class <Entity>Dao(private val queries: <Entity>EntityQueries) {
         queries.getAllOnce().executeAsList().map { it.toDomain() }
 
     fun insertPendingCreate(entity: <Entity>, opId: String) =
-        queries.insertPendingCreate(entity.id, entity.ownerId, entity.name, entity.createdAt, opId)
+        queries.insertPendingCreate(entity.id, entity.ownerId, entity.name, entity.createdAt, entity.updatedAt, opId)
 
     fun snapshotForRollback(id: String) = queries.snapshotForRollback(id)
 
     fun markPendingUpdate(entity: <Entity>, opId: String) =
-        queries.markPendingUpdate(entity.name, opId, entity.id)
+        queries.markPendingUpdate(entity.name, entity.updatedAt, opId, entity.id)
 
     fun markPendingDelete(id: String) = queries.markPendingDelete(id)
     fun markSynced(id: String) = queries.markSynced(id)
@@ -145,7 +150,7 @@ class <Entity>Dao(private val queries: <Entity>EntityQueries) {
     // Call inside transaction { } from the repository / sync manager.
     // PENDING_* rows are skipped by the query itself (see upsertSyncedOnly).
     fun upsertSyncedOnly(entities: List<<Entity>>) = entities.forEach { e ->
-        queries.upsertSyncedOnly(e.id, e.ownerId, e.name, e.createdAt, e.id)
+        queries.upsertSyncedOnly(e.id, e.ownerId, e.name, e.createdAt, e.updatedAt, e.id)
     }
 
     fun transaction(block: () -> Unit) = queries.transaction { block() }

@@ -56,7 +56,10 @@ class Create<Entity>UseCase(
     private val session: SessionProvider,   // domain-owned interface, NOT data-layer SessionManager
     private val idGenerator: IdGenerator,
 ) {
-    suspend operator fun invoke(input: <Entity>Input): Result<<Entity>, <Entity>Error> {
+    // Return Result<<Entity>, Error> (the repository's error bound), NOT
+    // Result<<Entity>, <Entity>Error>: Result is covariant in E, so the
+    // repository's Result<<Entity>, Error> does not narrow to the subtype.
+    suspend operator fun invoke(input: <Entity>Input): Result<<Entity>, Error> {
         val userId = session.getUid()
             ?: return Result.Failure(<Entity>Error(message = "Not signed in"))
         if (input.name.isBlank()) {

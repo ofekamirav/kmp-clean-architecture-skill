@@ -112,6 +112,26 @@ class <Entity>RemoteDataSourceService(
 }
 ```
 
+## One-shot fetchAll (hybrid strategy)
+
+The hybrid repository's `refresh()` (`templates/repository/hybrid.kt.md`) needs a one-shot get, not the realtime stream. Add this to the interface for hybrid features (hybrid features can skip `observe` entirely):
+
+```kotlin
+// Interface addition:
+suspend fun fetchAll(uid: String): Result<List<<Entity>>, Error>
+
+// Impl:
+override suspend fun fetchAll(uid: String): Result<List<<Entity>>, Error> = withContext(ioDispatcher) {
+    try {
+        val snapshot = collection.where { "ownerId" equalTo uid }.get()
+        Result.Success(snapshot.documents.mapNotNull { doc ->
+            runCatching { doc.data<<Entity>Dto>().toDomain(doc.id) }.getOrNull()
+        })
+    } catch (ce: CancellationException) { throw ce }
+    catch (e: Throwable) { Result.Failure(to<Entity>Error(e, <Entity>Operation.FETCH)) }
+}
+```
+
 ## Cloud Function call (server-owned business logic)
 
 When an operation has server-side rules (fees, status checks, multi-doc writes), call a Cloud Function instead of writing documents directly:

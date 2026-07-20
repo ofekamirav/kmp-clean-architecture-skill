@@ -7,6 +7,8 @@ echo "Removing $SKILL_NAME from all known locations..."
 
 rm -rf "$HOME/.claude/skills/$SKILL_NAME"     2>/dev/null && echo "✓ Claude Code"      || true
 rm -rf "$HOME/.copilot/skills/$SKILL_NAME"    2>/dev/null && echo "✓ Copilot CLI"      || true
+rm -rf "$HOME/.codex/skills/$SKILL_NAME"      2>/dev/null && echo "✓ Codex CLI"        || true
+rm -rf "$HOME/.cursor/skills/$SKILL_NAME"     2>/dev/null && echo "✓ Cursor (global skill)" || true
 rm -rf "$HOME/.gemini/skills/$SKILL_NAME"     2>/dev/null && echo "✓ Gemini CLI (Legacy)" || true
 rm -rf "$HOME/.gemini/config/skills/$SKILL_NAME" 2>/dev/null && echo "✓ Antigravity (legacy path)" || true
 rm -rf "$HOME/.gemini/antigravity/skills/$SKILL_NAME" 2>/dev/null && echo "✓ Antigravity" || true

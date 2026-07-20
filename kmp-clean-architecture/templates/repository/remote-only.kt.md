@@ -10,6 +10,7 @@ class <Entity>RepositoryImpl(
     private val sessionManager: SessionManager,
 ) : <Entity>Repository {
 
+    @OptIn(ExperimentalCoroutinesApi::class)   // flatMapLatest
     override fun observeAll(): Flow<Result<List<<Entity>>, Error>> =
         sessionManager.observeUid().flatMapLatest { uid ->
             if (uid == null) flowOf(Result.Failure(<Entity>Error(message = "Not signed in")))
@@ -20,9 +21,21 @@ class <Entity>RepositoryImpl(
 
     override suspend fun getById(id: String) = remote.getById(id)
     override suspend fun create(entity: <Entity>) = remote.create(entity.toDto())
-    override suspend fun update(entity: <Entity>) = remote.update(entity.toDto(), entity.id)
-    override suspend fun delete(id: String) = remote.delete(id)
+
+    // remote.update/delete return Result<Unit> (unified contract) — adapt to the
+    // repository contract; a direct forward is a compile error.
+    override suspend fun update(entity: <Entity>): Result<<Entity>, Error> =
+        when (val r = remote.update(entity.toDto(), entity.id)) {
+            is Result.Success -> Result.Success(entity)
+            is Result.Failure -> r
+        }
+
+    override suspend fun delete(id: String): Result<Boolean, Error> =
+        when (val r = remote.delete(id)) {
+            is Result.Success -> Result.Success(true)
+            is Result.Failure -> r
+        }
 }
 ```
 
-Skip DAO/SqlDelight scaffolding entirely. The suspend methods forward `Result` untouched — the error pipeline already ran in the remote data source.
+Skip DAO/SqlDelight scaffolding entirely. `getById`/`create` forward `Result` untouched — the error pipeline already ran in the remote data source; `update`/`delete` only re-shape the success value (`Unit` → entity / `true`).

@@ -5,8 +5,13 @@ Feature name `<feat>`, entity `<Entity>`.
 ## Phase 0 — Confirm strategy
 - [ ] Same data strategy as rest of project? Document if different.
 
+## Phase 0b — Write the spec (before any code)
+- [ ] Write `spec.md` to `.claude/docs/<feat>/spec.md` using `templates/feature-spec.md` (Goals / Non-goals, Design Decisions table, GIVEN/WHEN/THEN requirements)
+- [ ] Version starts at 1.0.0, status Draft; flip to Approved once the developer signs off
+- [ ] Later modifications to this feature go through `checklists/modify-feature.md` — never hand-edit code without a spec update
+
 ## Phase 1 — Domain (pure)
-- [ ] `domain/model/<feat>/<Entity>.kt` — data class + enums + `SyncState` field if offline-first
+- [ ] `domain/model/<feat>/<Entity>.kt` — data class + enums + `SyncState` and `updatedAt: Long` fields if offline-first (conflict rule + sync_state columns need them)
 - [ ] `domain/model/<feat>/<Feature>Error.kt` — implements `Error`
 - [ ] `domain/repository/<Entity>Repository.kt` — interface
 - [ ] `domain/usecase/<feat>/` — one file per UseCase
