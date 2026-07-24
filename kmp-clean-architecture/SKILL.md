@@ -101,7 +101,7 @@ Branch templates on answers:
 
 ## Parallel Execution (optional)
 
-When scaffolding a full feature (`checklists/new-feature.md`) **and the harness supports spawning subagents** (Claude Code Task/Agent tool): follow `reference/parallel-agents.md` — spec + domain + `.sq` serial first, then fan out data / features / presentation / tests lanes to concurrent agents (plugin installs ship `agents/kmp-*-layer.md` lane agents), then merge Koin wiring + navigation + build serially. Harness without subagents (Cursor, Copilot, Antigravity, plain Codex): same phases, sequential — the file still applies as an ordering contract. Skip parallelization for small features (≤ ~4 files) and for `modify-feature` flows.
+When scaffolding a full feature (`checklists/new-feature.md`) **and the harness supports spawning subagents** — Claude Code (Task/Agent tool + plugin lane agents), Cursor 2.4+ (native subagents), Antigravity (programmatic subagents): follow `reference/parallel-agents.md` — spec + domain + `.sq` serial first, then fan out data / features / presentation / tests lanes to concurrent agents (`agents/kmp-*.md` files are the lane prompts), then merge Koin wiring + navigation + build serially. Harness without subagents (Copilot CLI, plain Codex): same phases, sequential — the file still applies as an ordering contract. Skip parallelization for small features (≤ ~4 files) and for `modify-feature` flows.
 
 ## Out of Scope
 

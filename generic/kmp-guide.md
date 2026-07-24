@@ -97,7 +97,7 @@ Branch templates on answers:
 
 ## Parallel Execution (optional)
 
-When scaffolding a full feature (`checklists/new-feature.md`) **and the harness supports spawning subagents** (Claude Code Task/Agent tool): follow `reference/parallel-agents.md` — spec + domain + `.sq` serial first, then fan out data / features / presentation / tests lanes to concurrent agents (plugin installs ship `agents/kmp-*-layer.md` lane agents), then merge Koin wiring + navigation + build serially. Harness without subagents (Cursor, Copilot, Antigravity, plain Codex): same phases, sequential — the file still applies as an ordering contract. Skip parallelization for small features (≤ ~4 files) and for `modify-feature` flows.
+When scaffolding a full feature (`checklists/new-feature.md`) **and the harness supports spawning subagents** — Claude Code (Task/Agent tool + plugin lane agents), Cursor 2.4+ (native subagents), Antigravity (programmatic subagents): follow `reference/parallel-agents.md` — spec + domain + `.sq` serial first, then fan out data / features / presentation / tests lanes to concurrent agents (`agents/kmp-*.md` files are the lane prompts), then merge Koin wiring + navigation + build serially. Harness without subagents (Copilot CLI, plain Codex): same phases, sequential — the file still applies as an ordering contract. Skip parallelization for small features (≤ ~4 files) and for `modify-feature` flows.
 
 ## Out of Scope
 
@@ -469,7 +469,14 @@ The iOS side is *declarative all the way down*: there is no imperative "navigate
 
 # Parallel Agent Execution (optional)
 
-Speed up `checklists/new-feature.md` by fanning independent layers out to concurrent subagents. **Only when the harness supports spawning subagents** (Claude Code: Task/Agent tool, plugin agents). Cursor, Copilot, Antigravity, plain Codex: no subagents — execute the same phases sequentially in the order below; everything else in this file still applies as an ordering contract.
+Speed up `checklists/new-feature.md` by fanning independent layers out to concurrent subagents. **Only when the harness supports spawning subagents**:
+
+- **Claude Code** — Task/Agent tool; plugin installs ship ready lane agents (`agents/kmp-*.md`).
+- **Cursor 2.4+** — native subagents (parallel child agents with their own context). Spawn one generic subagent per lane and paste the matching `agents/kmp-*.md` body + the prompt recipe below as its task prompt.
+- **Antigravity** — the main agent can spawn subagents programmatically; same lane-prompt approach as Cursor.
+- **No subagents** (Copilot CLI, plain Codex, older versions of the above): execute the same phases sequentially in the order below; everything else in this file still applies as an ordering contract.
+
+Capability check beats tool-name check: if you can spawn parallel child agents with isolated context, fan out; if not, go sequential. Never guess — a hallucinated fan-out that runs in one context produces interleaved half-files.
 
 ## Why this is safe
 
