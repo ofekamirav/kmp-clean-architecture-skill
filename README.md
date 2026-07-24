@@ -31,7 +31,7 @@ Install once — then any supported AI assistant knows how to:
 - 🛡️ **Production-grade error handling**: `Result<R, E>` + `ErrorParser` + per-domain error mappers — no raw `Throwable.message` ever reaches the UI
 - 🔢 **Version resilience**: zero hardcoded versions — every dependency is a `<<VERIFY_LATEST>>` token resolved to the latest **stable** release, verified per-artifact for real KMP support (`-iosArm64` on Maven Central / Google Maven) and cross-checked for pairwise compatibility (Kotlin ↔ Compose Multiplatform ↔ SKIE ↔ AGP) against the official matrices
 - 📦 **Release readiness**: R8/ProGuard config generated up front (full-mode shrinking, stack-specific keep rules, consumer rules) so Play Console's app-optimization report shows green scores instead of "Low"
-- ⚡ **Parallel scaffolding** (Claude Code): after the domain layer lands, data / features / presentation / tests are built by **concurrent subagents** (shipped as plugin lane agents), then merged serially (Koin wiring, builds). Other assistants run the same phases sequentially — one skill, per-platform behavior
+- ⚡ **Parallel scaffolding** (Claude Code, Cursor 2.4+, Antigravity): after the domain layer lands, data / features / presentation / tests are built by **concurrent subagents**, then merged serially (Koin wiring, builds). Claude Code plugin ships ready lane agents; Cursor/Antigravity reuse the same lane prompts with their native subagents. Assistants without subagents (Copilot CLI) run the same phases sequentially — one skill, capability-adaptive behavior
 
 ### 🆕 Modern vs Legacy — you choose
 
