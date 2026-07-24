@@ -56,6 +56,24 @@ Matches the SKILL.md **Version Resilience Protocol**:
 4. **KMP-compat check:** before adding any commonMain dependency, confirm Maven Central lists a `-iosarm64` (and `-iossimulatorarm64`) variant. No iOS variant → androidMain only.
 5. **Stamp snippets:** `// Verified <YYYY-MM-DD> via <source-url>` above every emitted dependency block; update this file's review-date comment at the same time.
 6. **Lockstep families:** all `dev.gitlive:firebase-*` artifacts share one version ref; `org.jetbrains.kotlin.plugin.serialization` and `...plugin.compose` track the Kotlin version exactly.
+7. **Cross-version compatibility (see matrix below):** latest-stable of each library independently is NOT enough — the versions must be compatible with *each other*. Verify every pair before emitting a version set.
+
+## Cross-Version Compatibility Matrix
+
+"Each lib at latest stable" can still produce a broken build (CMP compiled against an older Kotlin, SKIE lagging a Kotlin release, AGP too old for the Gradle in the wrapper). Before finalizing `libs.versions.toml`, verify these pairs against the OFFICIAL matrices:
+
+| Pair | Rule | Official source |
+|---|---|---|
+| Kotlin ↔ Compose Multiplatform | CMP release notes name the exact supported Kotlin version(s) — if the newest Kotlin isn't listed yet, hold Kotlin back | https://www.jetbrains.com/help/kotlin-multiplatform-dev/compatibility-guide.html + CMP release notes |
+| Kotlin ↔ SKIE | SKIE binds to Kotlin compiler internals; its release notes list supported Kotlin versions — SKIE lags new Kotlin releases by days-to-weeks, hold Kotlin back until supported | https://github.com/touchlab/SKIE/releases |
+| Kotlin ↔ KSP ↔ Room (Room-KMP projects) | KSP version is prefixed with the exact Kotlin version (`<kotlin>-<ksp>`); mismatched prefix = broken codegen | https://github.com/google/ksp/releases |
+| AGP ↔ Gradle | Each AGP release requires a minimum Gradle; check before bumping either | https://developer.android.com/build/releases/gradle-plugin#updating-gradle |
+| AGP ↔ compileSdk/targetSdk | targetSdk per current Play policy; Play flags outdated AGP in the App Bundle R8 report ("upgrade AGP" hint) | https://developer.android.com/google/play/requirements/target-sdk |
+| Kotlin ↔ kotlinx libs | coroutines/serialization/datetime declare their minimum Kotlin in release notes; usually forgiving, still confirm on major Kotlin bumps | each repo's releases page |
+
+Resolution order when versions conflict: pick **Kotlin** first (newest version supported by BOTH Compose Multiplatform and SKIE), then let plugin-lockstep artifacts follow it, then everything else at latest stable that passes the KMP-compat check.
+
+`scripts/check-versions.sh` verifies latest-stable + iOS-target existence per artifact; the pairwise matrix above is what the assistant must verify with WebFetch at generation time (sources are stable URLs).
 
 ## Gradle snippets
 

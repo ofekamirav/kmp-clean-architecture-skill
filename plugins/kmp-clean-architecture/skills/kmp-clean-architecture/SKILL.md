@@ -93,6 +93,7 @@ Branch templates on answers:
 | AI/LLM proxy + local prediction cache + RAG | `templates/backend/ai-proxy.md` |
 | Google Places (autocomplete/details via Callable proxy) | `templates/places.kt.md` |
 | Compose Screen binding | `templates/screen.kt.md` |
+| Android release build (R8, Play optimization) | `templates/release-config.md` |
 | Feature spec (versioned, GIVEN/WHEN/THEN) | `templates/feature-spec.md` |
 | New KMP project | `checklists/new-project.md` |
 | Add feature end-to-end | `checklists/new-feature.md` |
@@ -141,6 +142,7 @@ Before any `build.gradle.kts` / dependency snippet:
 4. **Confirm KMP-compat** — check Maven Central for `-iosArm64` variant OR restrict to `androidMain`. `scripts/check-versions.sh` automates this: stable-only whitelist (no alpha/beta/rc/eap) + per-artifact iOS-target verification against the official repos (Maven Central / Google Maven).
 5. **Prefix generated snippets** with `// Verified <YYYY-MM-DD> via <source-url>`.
 6. **Quarterly self-check** — `scripts/check-versions.sh` + GitHub Action.
+7. **Cross-version compatibility** — latest-of-each is not enough; verify the pairs Kotlin↔CMP, Kotlin↔SKIE, Kotlin↔KSP↔Room, AGP↔Gradle against the official matrices in `reference/tech-stack.md` (Compatibility Matrix section). Kotlin is chosen first (newest supported by both CMP and SKIE); everything else follows.
 
 ## Self-Maintenance
 
@@ -168,3 +170,4 @@ Before any `build.gradle.kts` / dependency snippet:
 - iOS ViewModel without `clear()` on disappear (legacy BaseViewModel only) → scope leak
 - Raw DTO leaking into `features/` layer → map to domain in data layer
 - Client writing money/privileged state to Firestore → route via Callable/webhook on the backend
+- Release build without R8 (`isMinifyEnabled = false` or blanket `-keep class ** { *; }`) → Play Console flags "App optimization: Low"; apply `templates/release-config.md`
