@@ -2,6 +2,8 @@
 
 Two variants for calling third-party APIs from the shared module. Pick by one question: **does the API need a secret key?**
 
+> The worked example below uses a weather/forecast provider — a **placeholder domain**, chosen only because it demonstrates merging two independent endpoints in parallel. Substitute your own provider and domain types (`Forecast` → whatever your app fetches); the structure, error mapping, and secret-key rules are what the template teaches.
+
 > **The rule:** third-party API keys NEVER ship in the client binary. Any API that authenticates with a secret key is called from Cloud Functions (variant B), with the key in Secret Manager (`defineSecret`). BuildKonfig is for **non-secret** config only (cloud names, publishable keys, upload presets, feature flags) — anything in BuildKonfig can be extracted from the APK/IPA.
 
 ## Variant A — Direct Ktor client (public / no-secret APIs)

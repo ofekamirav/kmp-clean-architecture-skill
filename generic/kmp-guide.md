@@ -37,7 +37,7 @@ Both documented in `templates/viewmodel.kt.md` (Option A / Option B).
 
 **Q4b — Backend depth?** (if Q4 includes Firebase)
 1. **SDK only** — Auth/Firestore direct from client, no custom Functions.
-2. **Functions as secret proxy** — thin callables hiding third-party API keys (weather, LLM, CDN).
+2. **Functions as secret proxy** — thin callables hiding third-party API keys (LLM, Places, image CDN — any provider that bills per key).
 3. **Full backend** — callables with validation/orchestration + webhooks (multi-party writes, money flows — the skill scaffolds the Functions infra; domain-specific orchestration is up to you).
 
 Also ask: **any of media upload / AI features / place search (addresses, venues)?** Media upload and AI each gate a `templates/backend/*` file; place search gates `templates/places.kt.md` (Places key server-side only).
@@ -121,7 +121,7 @@ This skill deliberately does NOT cover the following — do not improvise generi
 9. **DTO ↔ Domain via extension functions** (`.toDomain()`, `.toDto()`).
 10. **Session state via `SessionManager`** (interface + platform impls). Never bypass to raw prefs/keychain.
 11. **Navigation:** Compose+SwiftUI split = NavHost + sealed `Screen` (Android) / state-driven SwiftUI switch via SKIE (iOS). Compose Multiplatform shared UI = Navigation 3 (backstack-as-state). Both in `templates/navigation.kt.md`.
-12. **No hardcoded secrets** — BuildKonfig from `local.properties` for non-secret config only. Third-party API keys (LLM, CDN, weather…) NEVER ship in the client — proxy via Cloud Functions (`templates/api-client.kt.md`).
+12. **No hardcoded secrets** — BuildKonfig from `local.properties` for non-secret config only. Third-party API keys (LLM, Places, CDN…) NEVER ship in the client — proxy via Cloud Functions (`templates/api-client.kt.md`).
 12b. **Money / cross-user invariant writes go through a Callable**, never direct Firestore from client. Reads may subscribe to Firestore directly.
 13. **No hardcoded library versions** — `<<VERIFY_LATEST>>` + verify via `reference/tech-stack.md` sources.
 14. **Always re-throw `CancellationException`** in catch blocks. Never swallow.
@@ -297,7 +297,7 @@ data/                            # implements domain; owns all IO
 ├── remote/
 │   ├── dto/                     # wire models (kotlinx.serialization) + mappers to domain
 │   ├── datasource/              # per-entity remote data sources (Firestore/Ktor calls)
-│   ├── api/                     # external third-party API clients (weather, AI, CDN)
+│   ├── api/                     # external third-party API clients (AI, Places, CDN)
 │   └── error/                   # ErrorParser, ParsedError (see templates/error-handling.kt.md)
 ├── repository/                  # <Entity>RepositoryImpl — offline-first/online-first/hybrid
 ├── session/                     # SessionManager interface (templates/session-manager.kt.md)
@@ -645,6 +645,8 @@ Backend (Firebase Functions) versions — `firebase-functions`, `firebase-admin`
 # External API Client Template
 
 Two variants for calling third-party APIs from the shared module. Pick by one question: **does the API need a secret key?**
+
+> The worked example below uses a weather/forecast provider — a **placeholder domain**, chosen only because it demonstrates merging two independent endpoints in parallel. Substitute your own provider and domain types (`Forecast` → whatever your app fetches); the structure, error mapping, and secret-key rules are what the template teaches.
 
 > **The rule:** third-party API keys NEVER ship in the client binary. Any API that authenticates with a secret key is called from Cloud Functions (variant B), with the key in Secret Manager (`defineSecret`). BuildKonfig is for **non-secret** config only (cloud names, publishable keys, upload presets, feature flags) — anything in BuildKonfig can be extracted from the APK/IPA.
 

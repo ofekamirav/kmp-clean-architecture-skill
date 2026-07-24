@@ -41,7 +41,7 @@ Both documented in `templates/viewmodel.kt.md` (Option A / Option B).
 
 **Q4b — Backend depth?** (if Q4 includes Firebase)
 1. **SDK only** — Auth/Firestore direct from client, no custom Functions.
-2. **Functions as secret proxy** — thin callables hiding third-party API keys (weather, LLM, CDN).
+2. **Functions as secret proxy** — thin callables hiding third-party API keys (LLM, Places, image CDN — any provider that bills per key).
 3. **Full backend** — callables with validation/orchestration + webhooks (multi-party writes, money flows — the skill scaffolds the Functions infra; domain-specific orchestration is up to you).
 
 Also ask: **any of media upload / AI features / place search (addresses, venues)?** Media upload and AI each gate a `templates/backend/*` file; place search gates `templates/places.kt.md` (Places key server-side only).
@@ -125,7 +125,7 @@ This skill deliberately does NOT cover the following — do not improvise generi
 9. **DTO ↔ Domain via extension functions** (`.toDomain()`, `.toDto()`).
 10. **Session state via `SessionManager`** (interface + platform impls). Never bypass to raw prefs/keychain.
 11. **Navigation:** Compose+SwiftUI split = NavHost + sealed `Screen` (Android) / state-driven SwiftUI switch via SKIE (iOS). Compose Multiplatform shared UI = Navigation 3 (backstack-as-state). Both in `templates/navigation.kt.md`.
-12. **No hardcoded secrets** — BuildKonfig from `local.properties` for non-secret config only. Third-party API keys (LLM, CDN, weather…) NEVER ship in the client — proxy via Cloud Functions (`templates/api-client.kt.md`).
+12. **No hardcoded secrets** — BuildKonfig from `local.properties` for non-secret config only. Third-party API keys (LLM, Places, CDN…) NEVER ship in the client — proxy via Cloud Functions (`templates/api-client.kt.md`).
 12b. **Money / cross-user invariant writes go through a Callable**, never direct Firestore from client. Reads may subscribe to Firestore directly.
 13. **No hardcoded library versions** — `<<VERIFY_LATEST>>` + verify via `reference/tech-stack.md` sources.
 14. **Always re-throw `CancellationException`** in catch blocks. Never swallow.
