@@ -41,7 +41,7 @@ Both documented in `templates/viewmodel.kt.md` (Option A / Option B).
 
 **Q4b — Backend depth?** (if Q4 includes Firebase)
 1. **SDK only** — Auth/Firestore direct from client, no custom Functions.
-2. **Functions as secret proxy** — thin callables hiding third-party API keys (weather, LLM, CDN).
+2. **Functions as secret proxy** — thin callables hiding third-party API keys (LLM, Places, image CDN — any provider that bills per key).
 3. **Full backend** — callables with validation/orchestration + webhooks (multi-party writes, money flows — the skill scaffolds the Functions infra; domain-specific orchestration is up to you).
 
 Also ask: **any of media upload / AI features / place search (addresses, venues)?** Media upload and AI each gate a `templates/backend/*` file; place search gates `templates/places.kt.md` (Places key server-side only).
@@ -74,6 +74,7 @@ Branch templates on answers:
 | Folder layout | `reference/module-structure.md` |
 | Tech stack + version-check policy | `reference/tech-stack.md` |
 | Navigation & shell pattern | `reference/navigation-and-shell.md` |
+| Parallel subagent scaffolding | `reference/parallel-agents.md` |
 | UseCase | `templates/usecase.kt.md` |
 | Repository (per strategy) | `templates/repository/<strategy>.kt.md` |
 | Feature ViewModel + State + Event | `templates/viewmodel.kt.md` |
@@ -92,10 +93,15 @@ Branch templates on answers:
 | AI/LLM proxy + local prediction cache + RAG | `templates/backend/ai-proxy.md` |
 | Google Places (autocomplete/details via Callable proxy) | `templates/places.kt.md` |
 | Compose Screen binding | `templates/screen.kt.md` |
+| Android release build (R8, Play optimization) | `templates/release-config.md` |
 | Feature spec (versioned, GIVEN/WHEN/THEN) | `templates/feature-spec.md` |
 | New KMP project | `checklists/new-project.md` |
 | Add feature end-to-end | `checklists/new-feature.md` |
 | Modify existing feature (spec-first) | `checklists/modify-feature.md` |
+
+## Parallel Execution (optional)
+
+When scaffolding a full feature (`checklists/new-feature.md`) **and the harness supports spawning subagents** (Claude Code Task/Agent tool): follow `reference/parallel-agents.md` — spec + domain + `.sq` serial first, then fan out data / features / presentation / tests lanes to concurrent agents (plugin installs ship `agents/kmp-*-layer.md` lane agents), then merge Koin wiring + navigation + build serially. Harness without subagents (Cursor, Copilot, Antigravity, plain Codex): same phases, sequential — the file still applies as an ordering contract. Skip parallelization for small features (≤ ~4 files) and for `modify-feature` flows.
 
 ## Out of Scope
 
@@ -120,7 +126,7 @@ This skill deliberately does NOT cover the following — do not improvise generi
 9. **DTO ↔ Domain via extension functions** (`.toDomain()`, `.toDto()`).
 10. **Session state via `SessionManager`** (interface + platform impls). Never bypass to raw prefs/keychain.
 11. **Navigation:** Compose+SwiftUI split = NavHost + sealed `Screen` (Android) / state-driven SwiftUI switch via SKIE (iOS). Compose Multiplatform shared UI = Navigation 3 (backstack-as-state). Both in `templates/navigation.kt.md`.
-12. **No hardcoded secrets** — BuildKonfig from `local.properties` for non-secret config only. Third-party API keys (LLM, CDN, weather…) NEVER ship in the client — proxy via Cloud Functions (`templates/api-client.kt.md`).
+12. **No hardcoded secrets** — BuildKonfig from `local.properties` for non-secret config only. Third-party API keys (LLM, Places, CDN…) NEVER ship in the client — proxy via Cloud Functions (`templates/api-client.kt.md`).
 12b. **Money / cross-user invariant writes go through a Callable**, never direct Firestore from client. Reads may subscribe to Firestore directly.
 13. **No hardcoded library versions** — `<<VERIFY_LATEST>>` + verify via `reference/tech-stack.md` sources.
 14. **Always re-throw `CancellationException`** in catch blocks. Never swallow.
@@ -133,9 +139,10 @@ Before any `build.gradle.kts` / dependency snippet:
 1. **Every version token** = `<<VERIFY_LATEST>>` until verified against source in `reference/tech-stack.md`.
 2. **Use `libs.versions.toml`** always. Never inline.
 3. **Prefer BOMs** — Firebase BOM, Compose BOM, Ktor BOM.
-4. **Confirm KMP-compat** — check Maven Central for `-iosArm64` variant OR restrict to `androidMain`.
+4. **Confirm KMP-compat** — check Maven Central for `-iosArm64` variant OR restrict to `androidMain`. `scripts/check-versions.sh` automates this: stable-only whitelist (no alpha/beta/rc/eap) + per-artifact iOS-target verification against the official repos (Maven Central / Google Maven).
 5. **Prefix generated snippets** with `// Verified <YYYY-MM-DD> via <source-url>`.
 6. **Quarterly self-check** — `scripts/check-versions.sh` + GitHub Action.
+7. **Cross-version compatibility** — latest-of-each is not enough; verify the pairs Kotlin↔CMP, Kotlin↔SKIE, Kotlin↔KSP↔Room, AGP↔Gradle against the official matrices in `reference/tech-stack.md` (Compatibility Matrix section). Kotlin is chosen first (newest supported by both CMP and SKIE); everything else follows.
 
 ## Self-Maintenance
 
@@ -163,3 +170,4 @@ Before any `build.gradle.kts` / dependency snippet:
 - iOS ViewModel without `clear()` on disappear (legacy BaseViewModel only) → scope leak
 - Raw DTO leaking into `features/` layer → map to domain in data layer
 - Client writing money/privileged state to Firestore → route via Callable/webhook on the backend
+- Release build without R8 (`isMinifyEnabled = false` or blanket `-keep class ** { *; }`) → Play Console flags "App optimization: Low"; apply `templates/release-config.md`

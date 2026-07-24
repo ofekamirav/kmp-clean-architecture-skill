@@ -37,7 +37,7 @@ Both documented in `templates/viewmodel.kt.md` (Option A / Option B).
 
 **Q4b — Backend depth?** (if Q4 includes Firebase)
 1. **SDK only** — Auth/Firestore direct from client, no custom Functions.
-2. **Functions as secret proxy** — thin callables hiding third-party API keys (weather, LLM, CDN).
+2. **Functions as secret proxy** — thin callables hiding third-party API keys (LLM, Places, image CDN — any provider that bills per key).
 3. **Full backend** — callables with validation/orchestration + webhooks (multi-party writes, money flows — the skill scaffolds the Functions infra; domain-specific orchestration is up to you).
 
 Also ask: **any of media upload / AI features / place search (addresses, venues)?** Media upload and AI each gate a `templates/backend/*` file; place search gates `templates/places.kt.md` (Places key server-side only).
@@ -70,6 +70,7 @@ Branch templates on answers:
 | Folder layout | `reference/module-structure.md` |
 | Tech stack + version-check policy | `reference/tech-stack.md` |
 | Navigation & shell pattern | `reference/navigation-and-shell.md` |
+| Parallel subagent scaffolding | `reference/parallel-agents.md` |
 | UseCase | `templates/usecase.kt.md` |
 | Repository (per strategy) | `templates/repository/<strategy>.kt.md` |
 | Feature ViewModel + State + Event | `templates/viewmodel.kt.md` |
@@ -88,10 +89,15 @@ Branch templates on answers:
 | AI/LLM proxy + local prediction cache + RAG | `templates/backend/ai-proxy.md` |
 | Google Places (autocomplete/details via Callable proxy) | `templates/places.kt.md` |
 | Compose Screen binding | `templates/screen.kt.md` |
+| Android release build (R8, Play optimization) | `templates/release-config.md` |
 | Feature spec (versioned, GIVEN/WHEN/THEN) | `templates/feature-spec.md` |
 | New KMP project | `checklists/new-project.md` |
 | Add feature end-to-end | `checklists/new-feature.md` |
 | Modify existing feature (spec-first) | `checklists/modify-feature.md` |
+
+## Parallel Execution (optional)
+
+When scaffolding a full feature (`checklists/new-feature.md`) **and the harness supports spawning subagents** (Claude Code Task/Agent tool): follow `reference/parallel-agents.md` — spec + domain + `.sq` serial first, then fan out data / features / presentation / tests lanes to concurrent agents (plugin installs ship `agents/kmp-*-layer.md` lane agents), then merge Koin wiring + navigation + build serially. Harness without subagents (Cursor, Copilot, Antigravity, plain Codex): same phases, sequential — the file still applies as an ordering contract. Skip parallelization for small features (≤ ~4 files) and for `modify-feature` flows.
 
 ## Out of Scope
 
@@ -116,7 +122,7 @@ This skill deliberately does NOT cover the following — do not improvise generi
 9. **DTO ↔ Domain via extension functions** (`.toDomain()`, `.toDto()`).
 10. **Session state via `SessionManager`** (interface + platform impls). Never bypass to raw prefs/keychain.
 11. **Navigation:** Compose+SwiftUI split = NavHost + sealed `Screen` (Android) / state-driven SwiftUI switch via SKIE (iOS). Compose Multiplatform shared UI = Navigation 3 (backstack-as-state). Both in `templates/navigation.kt.md`.
-12. **No hardcoded secrets** — BuildKonfig from `local.properties` for non-secret config only. Third-party API keys (LLM, CDN, weather…) NEVER ship in the client — proxy via Cloud Functions (`templates/api-client.kt.md`).
+12. **No hardcoded secrets** — BuildKonfig from `local.properties` for non-secret config only. Third-party API keys (LLM, Places, CDN…) NEVER ship in the client — proxy via Cloud Functions (`templates/api-client.kt.md`).
 12b. **Money / cross-user invariant writes go through a Callable**, never direct Firestore from client. Reads may subscribe to Firestore directly.
 13. **No hardcoded library versions** — `<<VERIFY_LATEST>>` + verify via `reference/tech-stack.md` sources.
 14. **Always re-throw `CancellationException`** in catch blocks. Never swallow.
@@ -129,9 +135,10 @@ Before any `build.gradle.kts` / dependency snippet:
 1. **Every version token** = `<<VERIFY_LATEST>>` until verified against source in `reference/tech-stack.md`.
 2. **Use `libs.versions.toml`** always. Never inline.
 3. **Prefer BOMs** — Firebase BOM, Compose BOM, Ktor BOM.
-4. **Confirm KMP-compat** — check Maven Central for `-iosArm64` variant OR restrict to `androidMain`.
+4. **Confirm KMP-compat** — check Maven Central for `-iosArm64` variant OR restrict to `androidMain`. `scripts/check-versions.sh` automates this: stable-only whitelist (no alpha/beta/rc/eap) + per-artifact iOS-target verification against the official repos (Maven Central / Google Maven).
 5. **Prefix generated snippets** with `// Verified <YYYY-MM-DD> via <source-url>`.
 6. **Quarterly self-check** — `scripts/check-versions.sh` + GitHub Action.
+7. **Cross-version compatibility** — latest-of-each is not enough; verify the pairs Kotlin↔CMP, Kotlin↔SKIE, Kotlin↔KSP↔Room, AGP↔Gradle against the official matrices in `reference/tech-stack.md` (Compatibility Matrix section). Kotlin is chosen first (newest supported by both CMP and SKIE); everything else follows.
 
 ## Self-Maintenance
 
@@ -159,6 +166,7 @@ Before any `build.gradle.kts` / dependency snippet:
 - iOS ViewModel without `clear()` on disappear (legacy BaseViewModel only) → scope leak
 - Raw DTO leaking into `features/` layer → map to domain in data layer
 - Client writing money/privileged state to Firestore → route via Callable/webhook on the backend
+- Release build without R8 (`isMinifyEnabled = false` or blanket `-keep class ** { *; }`) → Play Console flags "App optimization: Low"; apply `templates/release-config.md`
 
 ## Reference Documents
 
@@ -292,7 +300,7 @@ data/                            # implements domain; owns all IO
 ├── remote/
 │   ├── dto/                     # wire models (kotlinx.serialization) + mappers to domain
 │   ├── datasource/              # per-entity remote data sources (Firestore/Ktor calls)
-│   ├── api/                     # external third-party API clients (weather, AI, CDN)
+│   ├── api/                     # external third-party API clients (AI, Places, CDN)
 │   └── error/                   # ErrorParser, ParsedError (see templates/error-handling.kt.md)
 ├── repository/                  # <Entity>RepositoryImpl — offline-first/online-first/hybrid
 ├── session/                     # SessionManager interface (templates/session-manager.kt.md)
@@ -457,6 +465,80 @@ The iOS side is *declarative all the way down*: there is no imperative "navigate
 
 `onAppForeground()` (Android `MainActivity.onStart`, iOS `scenePhase == .active`) re-runs `validateSessionUseCase()` before restarting syncs. Rationale: a device resuming from days in background may belong to a deleted/disabled account; without revalidation it would happily serve stale cache. The check is offline-safe — only a *confirmed* `INVALIDATED` logs out; network failure (`UNKNOWN`) keeps the session, preserving offline-first behavior. Background transition calls `stopSyncs()` to detach remote listeners and save battery/reads.
 
+### parallel-agents
+
+# Parallel Agent Execution (optional)
+
+Speed up `checklists/new-feature.md` by fanning independent layers out to concurrent subagents. **Only when the harness supports spawning subagents** (Claude Code: Task/Agent tool, plugin agents). Cursor, Copilot, Antigravity, plain Codex: no subagents — execute the same phases sequentially in the order below; everything else in this file still applies as an ordering contract.
+
+## Why this is safe
+
+Clean Architecture makes the fan-out legal: once `domain/` (models, repository interfaces, use cases) and the `.sq` schema exist, the data / features / presentation layers depend only on those contracts — never on each other. Each parallel agent owns a disjoint set of files.
+
+## Phase plan
+
+```
+Phase A — SERIAL (orchestrator itself, never delegated):
+  1. spec.md            (.claude/docs/<feat>/spec.md — developer approves)
+  2. domain/            (models + <Feature>Error + repository interface + use cases)
+  3. sqldelight/<pkg>/<entity>.sq   (offline-first/hybrid only)
+  4. Gradle build once  → SqlDelight codegen exists before Phase B compiles against it
+
+Phase B — PARALLEL (one agent per lane, disjoint file sets):
+  Agent "data"          → data/local/dao/, data/remote/dto/, data/remote/datasource/<feat>/,
+                          data/repository/<Entity>RepositoryImpl.kt,
+                          utils/errorMappers/<Feature>ErrorMapper.kt
+  Agent "features"      → features/<feat>/ (State, Event, UseCases bundle, ViewModel)
+  Agent "presentation"  → composeApp Screen, iOS SwiftUI wrapper, navigation route registration
+  Agent "tests"         → unit tests for use cases (mock repository) + ErrorMapper tests
+
+Phase C — SERIAL (orchestrator, after ALL Phase B agents return):
+  1. Koin wiring        (single merge point — see "Shared files" below)
+  2. Build Android + iOS
+  3. Fix cross-lane mismatches (orchestrator, not re-spawned agents)
+  4. Run Phase 6 verification from checklists/new-feature.md
+```
+
+## Shared files — the hard rule
+
+Two agents must NEVER write the same file. Files with multiple touchpoints are **orchestrator-only, Phase C**:
+
+| File | Why |
+|---|---|
+| Koin `AppModule` / `commonModule` | Every lane produces registrations — orchestrator merges them |
+| Navigation graph / `Screen` sealed class | Presentation lane may PROPOSE the route; orchestrator applies it if other features' routes live in the same file |
+| `libs.versions.toml`, `build.gradle.kts` | Version Resilience Protocol — orchestrator only |
+| `spec.md` | Written in Phase A, read-only afterwards |
+
+Each Phase B prompt must state: "Do NOT touch DI modules, navigation graphs, or Gradle files. Output needed registrations as a comment block at the end of your report."
+
+## What each Phase B agent must receive in its prompt
+
+Subagents share no conversation context. Pass explicitly:
+
+1. The approved `spec.md` content (or path).
+2. The **full text of the domain contracts** it codes against (repository interface, models, error type) — not just paths.
+3. The STEP 0 answers (data strategy, DB, ViewModel base, backend, UI stack).
+4. Paths of the exact skill templates for its lane (e.g. data lane: `templates/repository/offline-first.kt.md`, `templates/remote-datasource.kt.md`, `templates/error-handling.kt.md`).
+5. The package name and existing code conventions (point at one existing feature as reference if the project has one).
+6. The shared-files prohibition above.
+
+## Failure handling
+
+- An agent returns broken/nonconforming code → orchestrator fixes it in Phase C or re-runs that one lane; never re-runs the whole fan-out.
+- Compile errors in Phase C are usually cross-lane naming drift (DTO field vs `.sq` column, event name vs screen callback). Orchestrator resolves against `spec.md` as the source of truth.
+- If two lanes both needed a helper that doesn't exist (e.g. a formatter in `utils/`), orchestrator creates it once in Phase C and rewires.
+
+## When NOT to parallelize
+
+- Feature touches ≤ ~4 files (small remote-only feature) — spawn overhead exceeds the win; go sequential.
+- Modify-feature flow (`checklists/modify-feature.md`) — diffs are cross-layer and entangled; sequential.
+- New-project scaffold — mostly serial by nature (Gradle → codegen → everything); only the per-feature slices inside it parallelize.
+
+## Claude Code plugin agents
+
+When installed as a Claude Code plugin, this skill ships lane agents (`agents/kmp-data-layer.md`, `agents/kmp-feature-layer.md`, `agents/kmp-presentation-layer.md`, `agents/kmp-test-writer.md`). Prefer spawning those (they carry the lane rules already); fall back to general-purpose subagents with the prompt recipe above otherwise. The user sees each agent as a live task row in the Claude Code UI while they run concurrently.
+
 ### tech-stack
 
 # Canonical Tech Stack
@@ -517,6 +599,24 @@ Matches the SKILL.md **Version Resilience Protocol**:
 4. **KMP-compat check:** before adding any commonMain dependency, confirm Maven Central lists a `-iosarm64` (and `-iossimulatorarm64`) variant. No iOS variant → androidMain only.
 5. **Stamp snippets:** `// Verified <YYYY-MM-DD> via <source-url>` above every emitted dependency block; update this file's review-date comment at the same time.
 6. **Lockstep families:** all `dev.gitlive:firebase-*` artifacts share one version ref; `org.jetbrains.kotlin.plugin.serialization` and `...plugin.compose` track the Kotlin version exactly.
+7. **Cross-version compatibility (see matrix below):** latest-stable of each library independently is NOT enough — the versions must be compatible with *each other*. Verify every pair before emitting a version set.
+
+## Cross-Version Compatibility Matrix
+
+"Each lib at latest stable" can still produce a broken build (CMP compiled against an older Kotlin, SKIE lagging a Kotlin release, AGP too old for the Gradle in the wrapper). Before finalizing `libs.versions.toml`, verify these pairs against the OFFICIAL matrices:
+
+| Pair | Rule | Official source |
+|---|---|---|
+| Kotlin ↔ Compose Multiplatform | CMP release notes name the exact supported Kotlin version(s) — if the newest Kotlin isn't listed yet, hold Kotlin back | https://www.jetbrains.com/help/kotlin-multiplatform-dev/compatibility-guide.html + CMP release notes |
+| Kotlin ↔ SKIE | SKIE binds to Kotlin compiler internals; its release notes list supported Kotlin versions — SKIE lags new Kotlin releases by days-to-weeks, hold Kotlin back until supported | https://github.com/touchlab/SKIE/releases |
+| Kotlin ↔ KSP ↔ Room (Room-KMP projects) | KSP version is prefixed with the exact Kotlin version (`<kotlin>-<ksp>`); mismatched prefix = broken codegen | https://github.com/google/ksp/releases |
+| AGP ↔ Gradle | Each AGP release requires a minimum Gradle; check before bumping either | https://developer.android.com/build/releases/gradle-plugin#updating-gradle |
+| AGP ↔ compileSdk/targetSdk | targetSdk per current Play policy; Play flags outdated AGP in the App Bundle R8 report ("upgrade AGP" hint) | https://developer.android.com/google/play/requirements/target-sdk |
+| Kotlin ↔ kotlinx libs | coroutines/serialization/datetime declare their minimum Kotlin in release notes; usually forgiving, still confirm on major Kotlin bumps | each repo's releases page |
+
+Resolution order when versions conflict: pick **Kotlin** first (newest version supported by BOTH Compose Multiplatform and SKIE), then let plugin-lockstep artifacts follow it, then everything else at latest stable that passes the KMP-compat check.
+
+`scripts/check-versions.sh` verifies latest-stable + iOS-target existence per artifact; the pairwise matrix above is what the assistant must verify with WebFetch at generation time (sources are stable URLs).
 
 ## Gradle snippets
 
@@ -566,6 +666,8 @@ Backend (Firebase Functions) versions — `firebase-functions`, `firebase-admin`
 # External API Client Template
 
 Two variants for calling third-party APIs from the shared module. Pick by one question: **does the API need a secret key?**
+
+> The worked example below uses a weather/forecast provider — a **placeholder domain**, chosen only because it demonstrates merging two independent endpoints in parallel. Substitute your own provider and domain types (`Forecast` → whatever your app fetches); the structure, error mapping, and secret-key rules are what the template teaches.
 
 > **The rule:** third-party API keys NEVER ship in the client binary. Any API that authenticates with a secret key is called from Cloud Functions (variant B), with the key in Secret Manager (`defineSecret`). BuildKonfig is for **non-secret** config only (cloud names, publishable keys, upload presets, feature flags) — anything in BuildKonfig can be extracted from the APK/IPA.
 
@@ -2425,6 +2527,62 @@ Consumed by a use case (`GetPlaceSuggestionsUseCase`) or directly by the feature
 - **Google Maps UI (map views, markers, camera) is out of scope** for this skill — see "Out of Scope" in `SKILL.md`. Map rendering is a platform UI concern (Compose `MapView` interop / SwiftUI `Map`), not shared-module logic.
 - Endpoint shapes verified against Places API (New) docs at authoring time — re-verify field names at generation time (`https://developers.google.com/maps/documentation/places/web-service/op-overview`).
 
+### release-config
+
+# Android Release Build — R8 & Play Console Optimization
+
+Prevents the Play Console "App optimization: **Low**" warning (missing optimization/obfuscation/shrinking scores, "upgrade AGP for R8 repackaging" hint). Generate this configuration for every new project — a release build without it ships unminified and scores Low.
+
+## composeApp/build.gradle.kts
+
+```kotlin
+android {
+    buildTypes {
+        release {
+            isMinifyEnabled = true          // R8 code shrinking + obfuscation
+            isShrinkResources = true        // resource shrinking
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+        }
+    }
+}
+```
+
+Rules:
+- `proguard-android-optimize.txt` (not the plain variant) — enables R8 optimization passes.
+- R8 **full mode** is the default since AGP 8 — do not set `android.enableR8.fullMode=false`.
+- AGP `<<VERIFY_LATEST>>` — Play Console's "class repackaging" R8 line requires AGP 9+; staying current is what keeps all four R8 checkmarks green.
+- 16 KB page size support: AGP 8.5.1+ packages native libs correctly by default. KMP native frameworks and current NDK-based deps (SqlDelight native driver etc.) are compliant at current versions — surfaced as a green "16KB supported" row in Play Console.
+
+## composeApp/proguard-rules.pro
+
+```proguard
+# --- kotlinx-serialization (reflection-free but needs serializer retention) ---
+-keepattributes *Annotation*, InnerClasses
+-keep,includedescriptorclasses class **$$serializer { *; }
+-keepclassmembers class * { *** Companion; }
+-keepclasseswithmembers class * { kotlinx.serialization.KSerializer serializer(...); }
+
+# --- Ktor (OkHttp engine) ---
+-dontwarn okhttp3.**
+-dontwarn org.slf4j.**
+
+# --- Koin: constructor-injected classes resolved reflectively on Android ---
+-keepclassmembers class * extends androidx.lifecycle.ViewModel { <init>(...); }
+```
+
+- DTOs need no blanket `-keep` — the serializer rules above cover `@Serializable` classes; do NOT add `-keep class <pkg>.** { *; }` (defeats the whole point, and Play scores drop back to Low).
+- Firebase (gitlive wraps the Android SDK) and SqlDelight ship consumer rules — no manual rules needed at current versions; only add rules on actual R8 `Missing class` output.
+- `shared` module: put library-specific keeps in `shared/consumer-rules.pro` (`consumerProguardFiles("consumer-rules.pro")` in the shared android block) so every consuming app inherits them.
+
+## Verification (release checklist)
+
+1. `./gradlew :composeApp:bundleRelease` — must succeed with R8 (fix `Missing class` warnings via targeted `-keep`/`-dontwarn`, never blanket keeps).
+2. Install the release build and smoke-test: serialization round-trip (login/fetch), Firestore listeners, deep links — reflection-adjacent paths break first under R8.
+3. After upload, Play Console → App Bundle Explorer → the optimization panel must show: optimization/obfuscation/shrinking **scores present** (not "-"), all R8 settings checked, 16 KB supported. "Low" = minify off or AGP outdated — fix before rollout.
+
 ### remote-datasource.kt
 
 # RemoteDataSource Template (gitlive Firebase)
@@ -4192,6 +4350,8 @@ For ANY change to an existing feature — bugfix, new behavior, refactor that al
 
 Feature name `<feat>`, entity `<Entity>`.
 
+> **Parallel option:** if the harness supports subagents, Phases 2/3/5 (+ tests) can run as concurrent lanes after Phase 1 — see `reference/parallel-agents.md`. Phases 0–1 and 4–6 stay serial either way.
+
 ## Phase 0 — Confirm strategy
 - [ ] Same data strategy as rest of project? Document if different.
 
@@ -4318,3 +4478,11 @@ Feature name `<feat>`, entity `<Entity>`.
 - [ ] Logging: pick logger (Kermit / Napier / platformLogger expect/actual)
 - [ ] CI: GitHub Actions — build + test both targets
 - [ ] Pre-commit hooks (optional): ktlint, detekt
+
+## Phase 5 — Release Readiness (Android)
+- [ ] Release build type: `isMinifyEnabled = true` + `isShrinkResources = true` + `proguard-android-optimize.txt` per `templates/release-config.md`
+- [ ] `proguard-rules.pro` with the stack's keep rules (serialization/Ktor/Koin) — no blanket keeps
+- [ ] `shared/consumer-rules.pro` wired via `consumerProguardFiles`
+- [ ] AGP current (cross-check `reference/tech-stack.md` compatibility matrix) — old AGP costs Play Console R8 checkmarks
+- [ ] `./gradlew :composeApp:bundleRelease` passes; release build smoke-tested (serialization, Firestore listeners, deep links)
+- [ ] After first Play upload: App Bundle Explorer optimization panel shows scores (not "-") and all R8 settings green

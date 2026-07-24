@@ -62,3 +62,11 @@
 - [ ] Logging: pick logger (Kermit / Napier / platformLogger expect/actual)
 - [ ] CI: GitHub Actions — build + test both targets
 - [ ] Pre-commit hooks (optional): ktlint, detekt
+
+## Phase 5 — Release Readiness (Android)
+- [ ] Release build type: `isMinifyEnabled = true` + `isShrinkResources = true` + `proguard-android-optimize.txt` per `templates/release-config.md`
+- [ ] `proguard-rules.pro` with the stack's keep rules (serialization/Ktor/Koin) — no blanket keeps
+- [ ] `shared/consumer-rules.pro` wired via `consumerProguardFiles`
+- [ ] AGP current (cross-check `reference/tech-stack.md` compatibility matrix) — old AGP costs Play Console R8 checkmarks
+- [ ] `./gradlew :composeApp:bundleRelease` passes; release build smoke-tested (serialization, Firestore listeners, deep links)
+- [ ] After first Play upload: App Bundle Explorer optimization panel shows scores (not "-") and all R8 settings green

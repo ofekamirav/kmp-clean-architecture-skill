@@ -28,7 +28,7 @@ data/                            # implements domain; owns all IO
 ├── remote/
 │   ├── dto/                     # wire models (kotlinx.serialization) + mappers to domain
 │   ├── datasource/              # per-entity remote data sources (Firestore/Ktor calls)
-│   ├── api/                     # external third-party API clients (weather, AI, CDN)
+│   ├── api/                     # external third-party API clients (AI, Places, CDN)
 │   └── error/                   # ErrorParser, ParsedError (see templates/error-handling.kt.md)
 ├── repository/                  # <Entity>RepositoryImpl — offline-first/online-first/hybrid
 ├── session/                     # SessionManager interface (templates/session-manager.kt.md)
