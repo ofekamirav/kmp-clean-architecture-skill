@@ -134,7 +134,7 @@ Before any `build.gradle.kts` / dependency snippet:
 1. **Every version token** = `<<VERIFY_LATEST>>` until verified against source in `reference/tech-stack.md`.
 2. **Use `libs.versions.toml`** always. Never inline.
 3. **Prefer BOMs** — Firebase BOM, Compose BOM, Ktor BOM.
-4. **Confirm KMP-compat** — check Maven Central for `-iosArm64` variant OR restrict to `androidMain`.
+4. **Confirm KMP-compat** — check Maven Central for `-iosArm64` variant OR restrict to `androidMain`. `scripts/check-versions.sh` automates this: stable-only whitelist (no alpha/beta/rc/eap) + per-artifact iOS-target verification against the official repos (Maven Central / Google Maven).
 5. **Prefix generated snippets** with `// Verified <YYYY-MM-DD> via <source-url>`.
 6. **Quarterly self-check** — `scripts/check-versions.sh` + GitHub Action.
 
