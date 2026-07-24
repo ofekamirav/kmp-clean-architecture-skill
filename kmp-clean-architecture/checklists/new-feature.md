@@ -2,6 +2,8 @@
 
 Feature name `<feat>`, entity `<Entity>`.
 
+> **Parallel option:** if the harness supports subagents, Phases 2/3/5 (+ tests) can run as concurrent lanes after Phase 1 — see `reference/parallel-agents.md`. Phases 0–1 and 4–6 stay serial either way.
+
 ## Phase 0 — Confirm strategy
 - [ ] Same data strategy as rest of project? Document if different.
 

@@ -74,6 +74,7 @@ Branch templates on answers:
 | Folder layout | `reference/module-structure.md` |
 | Tech stack + version-check policy | `reference/tech-stack.md` |
 | Navigation & shell pattern | `reference/navigation-and-shell.md` |
+| Parallel subagent scaffolding | `reference/parallel-agents.md` |
 | UseCase | `templates/usecase.kt.md` |
 | Repository (per strategy) | `templates/repository/<strategy>.kt.md` |
 | Feature ViewModel + State + Event | `templates/viewmodel.kt.md` |
@@ -96,6 +97,10 @@ Branch templates on answers:
 | New KMP project | `checklists/new-project.md` |
 | Add feature end-to-end | `checklists/new-feature.md` |
 | Modify existing feature (spec-first) | `checklists/modify-feature.md` |
+
+## Parallel Execution (optional)
+
+When scaffolding a full feature (`checklists/new-feature.md`) **and the harness supports spawning subagents** (Claude Code Task/Agent tool): follow `reference/parallel-agents.md` — spec + domain + `.sq` serial first, then fan out data / features / presentation / tests lanes to concurrent agents (plugin installs ship `agents/kmp-*-layer.md` lane agents), then merge Koin wiring + navigation + build serially. Harness without subagents (Cursor, Copilot, Antigravity, plain Codex): same phases, sequential — the file still applies as an ordering contract. Skip parallelization for small features (≤ ~4 files) and for `modify-feature` flows.
 
 ## Out of Scope
 

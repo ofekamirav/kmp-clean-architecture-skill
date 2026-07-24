@@ -30,6 +30,7 @@ Install once — then any supported AI assistant knows how to:
 - ☁️ **Firebase Functions backend**: `withCallable` wrapper (zod validation, rate limiting, error normalization), callable client, signed image uploads, AI/LLM proxy with local caching + RAG
 - 🛡️ **Production-grade error handling**: `Result<R, E>` + `ErrorParser` + per-domain error mappers — no raw `Throwable.message` ever reaches the UI
 - 🔢 **Version resilience**: zero hardcoded versions — every dependency is a `<<VERIFY_LATEST>>` token verified against live sources
+- ⚡ **Parallel scaffolding** (Claude Code): after the domain layer lands, data / features / presentation / tests are built by **concurrent subagents** (shipped as plugin lane agents), then merged serially (Koin wiring, builds). Other assistants run the same phases sequentially — one skill, per-platform behavior
 
 ### 🆕 Modern vs Legacy — you choose
 
@@ -193,6 +194,7 @@ This exact slice is compile-verified against current library versions (Kotlin 2.
 │   │   │                        # Google Places proxy, feature spec
 │   │   └── backend/             # Firebase Functions scaffold + withCallable wrapper,
 │   │                            # callable client (KMP), signed image upload, AI/LLM proxy + RAG
+│   ├── agents/                  # lane agents for parallel scaffolding (Claude Code plugin)
 │   ├── checklists/              # new-project / new-feature / modify-feature checklists
 │   └── scripts/                 # check-versions.sh (version drift self-check)
 ├── scripts/                     # Build scripts (generic / cursor / copilot variants)
