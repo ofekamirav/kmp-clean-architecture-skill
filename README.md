@@ -195,7 +195,7 @@ This exact slice is compile-verified against current library versions (Kotlin 2.
 │   │   │                        # Google Places proxy, feature spec
 │   │   └── backend/             # Firebase Functions scaffold + withCallable wrapper,
 │   │                            # callable client (KMP), signed image upload, AI/LLM proxy + RAG
-│   ├── agents/                  # lane agents for parallel scaffolding (Claude Code plugin)
+│   ├── agents/                  # lane agents/prompts for parallel scaffolding (Claude Code, Cursor 2.4+, Antigravity)
 │   ├── checklists/              # new-project / new-feature / modify-feature checklists
 │   └── scripts/                 # check-versions.sh (version drift self-check)
 ├── scripts/                     # Build scripts (generic / cursor / copilot variants)
